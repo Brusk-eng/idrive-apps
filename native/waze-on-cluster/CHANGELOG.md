@@ -7,6 +7,11 @@ position arrow or at the top, while the BMW navigation guides, CarPlay's
 guidance included: a turn, a fork, a roundabout's exit or the destination,
 with the distance and the road. It is off unless turned on in the app.
 
+While the turn card shows, CarPlay's patch asks the phone for the map
+alone, so Apple Maps does not draw its own turn card, nor its arrival-time
+card, below ours. A change of the app's Turn card reconnects CarPlay at once
+where the tool may restart it, else it takes effect at CarPlay's next start.
+
 ## 0.14.31
 
 On the F Series HUD (480x240, seen on a Z4 G29 and a 1 Series F40), the HUD map's Standard size is 57 % of the HUD's width, centred with room around it: not cut off at the edges, Position moves it in every direction and Size makes it larger and smaller.
