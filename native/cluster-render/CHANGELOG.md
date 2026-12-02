@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+On iDrive 7, the HUD can be the older HUD's slot 0x373 (seen on a 1 Series F40), set by hand in the local conf: `hud_slot = 0x373`, `hud_size = 480x240`, `hud_yield_slots = 0x371,0x372`. The default stays 0x323.
+
 ## 0.8.20
 
 When the cluster's display service goes away while the map or another app's
