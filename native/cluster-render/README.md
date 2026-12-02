@@ -84,6 +84,11 @@ A **target** is one slot with one scene. On iDrive 7:
 | `panel` | 0x203 | 1920x720 | the whole cluster, over the gauges |
 | `hud` | 0x323 | 800x480 | the head-up display |
 
+The older HUD (seen on a 1 Series F40) is slot 0x373. It is not found by
+itself, as such a car lists 0x323 too: set `hud_slot = 0x373`,
+`hud_size = 480x240` and `hud_yield_slots = 0x371,0x372` in the local conf.
+`hud` takes no other slot.
+
 iDrive 8's targets are in "iDrive 8". The service's `hello` event names the
 targets and their sizes.
 
