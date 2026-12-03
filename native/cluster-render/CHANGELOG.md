@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.8.22
+
 On iDrive 7, the map on the cluster steps aside while the cluster shows BMW's assisted driving view (cruise control, Driving Assistant), as BMW's own map does, and comes back 1.5 s after the view goes. `map_yield_slots =` (empty) in the local conf keeps the map shown under the view.
 
 ## 0.8.21
