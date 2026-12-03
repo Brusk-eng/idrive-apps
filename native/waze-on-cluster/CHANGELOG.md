@@ -14,7 +14,7 @@ The HUD map fits the F Series HUD (480x240) once the cluster renderer finds it: 
 
 ## 0.14.25
 
-When the car's clock is behind the time the deploy tool last wrote the head unit's restart list (the clock was set back, or reset by a battery disconnect), CarPlay starts again after a crash, and Android Auto after it ends, instead of staying off until the next start.
+When the car's clock is behind the time the deploy tool last wrote the head unit's restart list (the clock was set back, or reset by a battery disconnect), CarPlay starts again after something other than the tool killed it (such as running out of memory), and Android Auto after it ends, instead of staying off until the next start.
 
 ## 0.14.24
 
