@@ -130,7 +130,7 @@ decodes whether or not the map is shown, since the phone sends a keyframe
 only when its stream starts: a render that missed the start shows nothing
 until the phone reconnects. While cluster-render reports the map's target
 parked, waiting or unavailable (the cluster shows other content in the slot,
-the slot is locked, the HUD gives way to BMW's lists), or its host hides it,
+the slot is locked, the HUD gives way to BMW's lists and pop-ups), or its host hides it,
 one picture a second is made and none is sent; the newest goes the moment
 the map is seen again, and is the first one the cluster writes (cluster-
 render's `fresh_ms`) unless the cluster's target cannot wait for it (tiles
@@ -147,7 +147,7 @@ head unit to the size shown (**Size**, 30 % to 85 % of the HUD's width, or
 Standard, about 57 %), moved by **Position**, the corners rounded and a
 night map's background made black, which the HUD shows as nothing. With
 both, the HUD gets up to half the upload budget, only what it uses. The
-HUD map steps aside while BMW's HUD lists show (never for route guidance),
+HUD map steps aside while BMW's HUD lists and pop-ups show (never for route guidance),
 unless **Keep HUD map over BMW's pop-ups** is ticked. **Own settings for
 this driver** gives the driver profile in use its own copy of these
 settings.
