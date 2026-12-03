@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.28
+
 Android Auto started again after a crash keeps touch and iDrive controller input.
 
 ## 0.14.27
