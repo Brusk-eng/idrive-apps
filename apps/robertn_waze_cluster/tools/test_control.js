@@ -28,8 +28,7 @@
  * state as it was. The cluster map follows either side's patch in effect,
  * kept through a running or failed change; the turn card checkbox shows
  * the asked card while its change runs and the one on disk once it fails
- * or is refused. The turn card over the map: patchd told once the render
- * shows a new choice, or once it is back when it was away. The capture's texts. The turn box switch: hidden by default, each toggle one guide command to the
+ * or is refused. The capture's texts. The turn box switch: hidden by default, each toggle one guide command to the
  * render and the state as the render reports it, nothing known or sent
  * while closed or with a render that has no switch, nothing sent while the
  * cluster renderer holds the box shown. Where the map shows (the cluster,
@@ -633,32 +632,36 @@ test('an older full-frame safe area prompts CarPlay\'s Patch button, which write
     /* A daemon that omits safe (before the safe area) is taken as current. */
     patch._broadcast({ ev: 'status', state: 'patched', panel: 'high', mode: 'avb', res: '1088x480' });
     await until('older daemon', () => c.statusText() === 'Status: Patched' && c.mapText() === 'Cluster map: Waiting for the phone' && c.patchStatus.safe === undefined);
-    assert.strictEqual(SAFE, '504x368+286+72');
-    /* The safe area 0.10.6 wrote: its Patch button is prompted, and writes SAFE. */
-    patch.safe = '476x306+306+72';
-    patch.announce('patched', 'high', null);
-    await until('0.10.6 safe area', () => c.statusText() === 'Status: Update needed');
-    c.enableMap();
-    await until('applied again', () => patch.count('apply') === 2 && !patch.busy);
-    assert.strictEqual(patch.safe, SAFE);
-    await until('current again', () => c.statusText() === 'Status: Patched');
+    assert.strictEqual(SAFE, '8x368+534+72');
+    /* The safe areas earlier releases wrote: its Patch button is prompted, and writes SAFE. */
+    let applies = 1;
+    for (const earlier of ['504x368+286+72', '476x306+306+72']) {
+        patch.safe = earlier;
+        patch.announce('patched', 'high', null);
+        await until(earlier + ' safe area', () => c.statusText() === 'Status: Update needed');
+        c.enableMap();
+        applies++;
+        await until('applied again', () => patch.count('apply') === applies && !patch.busy);
+        assert.strictEqual(patch.safe, SAFE);
+        await until('current again', () => c.statusText() === 'Status: Patched');
+    }
     c.close();
 });
 
-test('a patch with the cluster map URL without the arrival-time card prompts CarPlay\'s Patch button, which writes it', async (render, patch) => {
+test('a patch with the URLs the phone is asked for in an earlier release\'s form prompts CarPlay\'s Patch button, which writes them', async (render, patch) => {
     const c = control();
     c.open();
     await until('connected', () => c.connectedPatch() && c.connectedRender());
     patch.res = SIZE;
     patch.safe = SAFE;
-    patch.mapurl = 'no-eta';
+    patch.mapurl = 'outdated';
     patch.announce('patched', 'high', null);
     await until('update map URL', () => c.statusText() === 'Status: Update needed' && c.canEnable());
     c.enableMap();
     await until('applied', () => patch.count('apply') === 1 && !patch.busy);
     await until('current', () => c.statusText() === 'Status: Patched' && !c.canEnable());
-    /* A build without the edit, and one where it is stock, are current. */
-    for (const m of [null, 'off']) {
+    /* The map alone, a build without the edits, and one where they are stock, are current. */
+    for (const m of ['map', null, 'off']) {
         patch.mapurl = m;
         patch.announce('patched', 'high', null);
         await until('current with ' + m, () => c.patchStatus.mapurl === m && c.statusText() === 'Status: Patched' && !c.canEnable());
@@ -1334,30 +1337,6 @@ test('CarPlay Wi-Fi: the band patchd knows, the line to turn the iPhone\'s Wi-Fi
     await patch.close();
     await until('patchd gone', () => !c.connectedPatch());
     assert.deepStrictEqual([c.wifiBand(), c.wifiText(), c.wifiHint()], [null, '', ''], 'patchd gone: no band');
-    c.close();
-});
-
-test('the turn card: patchd told once the render shows the new choice, so CarPlay\'s patch follows it; once patchd is back when it was away', async (render, patch) => {
-    const c = control();
-    c.open();
-    await until('connected', () => c.connectedPatch() && c.canSetTurnCard() && c.turnCard() === 'off');
-    c.nextTurnCard();
-    await until('below the arrow', () => c.turnCard() === 'bottom');
-    await until('patchd told', () => patch.count('turn-card') === 1);
-    assert.deepStrictEqual(patch.received.filter((m) => m.cmd === 'turn-card'), [{ cmd: 'turn-card' }]);
-    /* patchd away while the render shows the next one: told once it is back */
-    await patch.close();
-    await until('patchd gone', () => !c.connectedPatch());
-    c.nextTurnCard();
-    await until('at the top', () => c.turnCard() === 'top');
-    await sleep(50);
-    assert.strictEqual(patch.count('turn-card'), 1, 'nothing sent while patchd is away');
-    await patch.listen();
-    await until('patchd back and told', () => c.connectedPatch() && patch.count('turn-card') === 2);
-    /* a status of the render that is not an answer tells nothing */
-    render._broadcast(render._status());
-    await sleep(50);
-    assert.strictEqual(patch.count('turn-card'), 2);
     c.close();
 });
 

@@ -16,19 +16,30 @@
  * kSettleMs: a request that comes before the provider's registration, and
  * names a type, can stand in the routing manager's table in its place.
  *
- * It also reads whether the navigation guides: Guidance 0xFB1A major 7,
- * event 0x8015 in eventgroup 0x0015 (a u32, 1 on, 0 off), which uid 5000's
- * policy allows too, subscribed the same way. With it the card holds its
- * manoeuvre through the box's empty spells while the navigation guides
- * (guided_card.h).
+ * It also reads, from the Guidance service (0xFB1A major 7, instance
+ * 0x0080), which uid 5000's policy allows too, subscribed the same way:
+ * whether the navigation guides, its guidanceState (event 0x8002 in
+ * eventgroup 0x0002) and guidingProvider (event 0x8015 in eventgroup
+ * 0x0015), each a u32, with which the card holds its manoeuvre through the
+ * box's empty spells (guided_card.h); and the destination's arrival time,
+ * its finalDestinationInfo (event 0x8005 in eventgroup 0x0005, arrival.h).
+ * The arrival time goes with the navigation's manoeuvre on the card, and is
+ * dropped when the navigation stops guiding. Each change of that event's
+ * payload is logged in hex (its first 400 bytes), at most one a minute but
+ * at once when the arrival time it gives changes, to check its layout
+ * against a drive.
  *
- * vsomeip's thread parses each notification and keeps the box's manoeuvre
- * and the guiding; fd() turns readable when one comes, and take() hands the
- * card's manoeuvre to the main loop, each pass, as the hold's time runs out
- * too. The route box's service gone, the box is empty; the Guidance
- * service's, the guiding is not known. The log names event kinds,
- * directions and units the card does not know yet (route_box.h) and the
- * guiding's changes, never a road. */
+ * vsomeip is the unit's libvsomeip3.so.3, loaded at start(): the binary
+ * does not link it, so it starts on head-unit software without vsomeip 3
+ * too.
+ *
+ * vsomeip's thread parses each notification and keeps the box's manoeuvre,
+ * the guiding and the arrival time; fd() turns readable when one comes, and
+ * take() hands the card's manoeuvre to the main loop, each pass, as the
+ * hold's time runs out too. The route box's service gone, the box is empty;
+ * the Guidance service's, the guiding and the arrival time are not known.
+ * The log names event kinds, directions and units the card does not know
+ * yet (route_box.h) and the guiding's changes, never a road. */
 #ifndef WOC_GUIDANCE_LINK_H
 #define WOC_GUIDANCE_LINK_H
 
@@ -56,7 +67,8 @@ public:
     ~GuidanceLink();
 
     /* Starts the application and its thread. false (and why) if vsomeip
-     * does not initialise: the card then shows only the app's example. */
+     * cannot be loaded or does not initialise: the card then shows only the
+     * app's example. */
     bool start(std::string *err);
     void stop();
 
@@ -72,7 +84,8 @@ private:
     void on_availability(bool up);
     void on_guide_availability(bool up);
     void on_message(const std::shared_ptr<vsomeip_v3::message> &msg);
-    void on_guiding(const std::shared_ptr<vsomeip_v3::message> &msg);
+    void on_guiding(const std::shared_ptr<vsomeip_v3::message> &msg, bool provider);
+    void on_destination(const std::shared_ptr<vsomeip_v3::message> &msg);
 
     int wake_[2] = {-1, -1};
     std::shared_ptr<vsomeip_v3::application> app_;
@@ -86,6 +99,9 @@ private:
     std::chrono::steady_clock::time_point guide_up_since_;
     bool guide_subscribed_ = false;
     GuidedCard card_;
+    std::string arrival_;   /* the arrival time, "HH:MM"; "" none */
+    std::string logged_destination_;   /* the 0x8005 payload last logged */
+    std::chrono::steady_clock::time_point destination_logged_at_;
     Maneuver published_;   /* the card's manoeuvre take() last handed over */
     /* events (kind << 16 | direction) and units not known, not logged yet */
     std::set<uint32_t> new_events_, new_units_;

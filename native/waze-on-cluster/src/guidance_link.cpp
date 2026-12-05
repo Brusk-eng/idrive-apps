@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "guidance_link.h"
 
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -8,6 +9,7 @@
 
 #include <vsomeip/vsomeip.hpp>
 
+#include "arrival.h"
 #include "log.h"
 #include "route_box.h"
 
@@ -22,14 +24,69 @@ const vsomeip::event_t kEvent = 0x8002;        /* the route box of each screen *
 const vsomeip::eventgroup_t kGroup = 0x0002;
 const vsomeip::service_t kGuidance = 0xFB1A;   /* Guidance */
 const vsomeip::major_version_t kGuidanceMajor = 7;
-const vsomeip::event_t kGuiding = 0x8015;      /* guiding: u32, 1 on, 0 off */
-const vsomeip::eventgroup_t kGuidingGroup = 0x0015;
+/* Guidance's fields the card reads, each an event in a group of its own */
+const struct {
+    vsomeip::event_t event;
+    vsomeip::eventgroup_t group;
+    const char *name;
+} kGuidanceFields[] = {
+    {0x8002, 0x0002, "guidanceState"},          /* u32: 0 inactive, 1 calculating, 2 active */
+    {0x8015, 0x0015, "guidingProvider"},        /* u32: 0 none, 1 CarPlay, 2 Android Auto, ... */
+    {0x8005, 0x0005, "finalDestinationInfo"},   /* arrival.h */
+};
+const vsomeip::event_t kGuidanceState = 0x8002, kGuidingProvider = 0x8015, kDestination = 0x8005;
 const char kAppName[] = "woc-guidance";
+const char kVsomeipLib[] = "libvsomeip3.so.3";
+/* finalDestinationInfo's payload in the log: its first bytes, and a change
+ * at most this often unless the arrival time changes */
+const size_t kDestinationLogBytes = 400;
+const std::chrono::seconds kDestinationLogEvery(60);
 
 int64_t steady_ms()
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
         .count();
+}
+
+/* vsomeip's runtime from the unit's library, loaded now (vsomeip_v3::
+ * runtime::get(), the one function of it called by name); null and why when
+ * it cannot be. */
+std::shared_ptr<vsomeip::runtime> load_runtime(std::string *err)
+{
+    void *lib = dlopen(kVsomeipLib, RTLD_NOW | RTLD_GLOBAL);
+    if (!lib) {
+        const char *e = dlerror();
+        *err = std::string(kVsomeipLib) + " not loaded (" + (e ? e : "no reason given") + ")";
+        return nullptr;
+    }
+    using Get = std::shared_ptr<vsomeip::runtime> (*)();
+    const Get get = reinterpret_cast<Get>(dlsym(lib, "_ZN10vsomeip_v37runtime3getEv"));
+    if (!get) {
+        *err = std::string(kVsomeipLib) + " has no vsomeip_v3::runtime::get()";
+        return nullptr;
+    }
+    return get();
+}
+
+/* A big-endian u32 payload (an enum), or -1 when it is shorter. */
+int u32_payload(const vsomeip::byte_t *d, vsomeip::length_t n)
+{
+    if (!d || n < 4)
+        return -1;
+    const uint32_t v = (uint32_t)d[0] << 24 | (uint32_t)d[1] << 16 | (uint32_t)d[2] << 8 | (uint32_t)d[3];
+    return v > 0xFFFF ? 0xFFFF : (int)v;
+}
+
+std::string hex(const vsomeip::byte_t *d, size_t n)
+{
+    static const char digits[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(n * 2);
+    for (size_t i = 0; i < n; i++) {
+        out += digits[d[i] >> 4];
+        out += digits[d[i] & 15];
+    }
+    return out;
 }
 
 }  // namespace
@@ -62,9 +119,12 @@ bool GuidanceLink::start(std::string *err)
         *err = "pipe failed";
         return false;
     }
+    const std::shared_ptr<vsomeip::runtime> rt = load_runtime(err);
+    if (!rt)
+        return false;
     /* No VSOMEIP_CONFIGURATION: the unit's /etc/vsomeip, as the HMI and
      * cluster-render have it. */
-    app_ = vsomeip::runtime::get()->create_application(kAppName);
+    app_ = rt->create_application(kAppName);
     if (!app_ || !app_->init()) {
         app_.reset();
         *err = "vsomeip application did not initialise";
@@ -88,19 +148,25 @@ bool GuidanceLink::start(std::string *err)
     app_->register_availability_handler(
         kGuidance, kInstance, [this](vsomeip::service_t, vsomeip::instance_t, bool up) { on_guide_availability(up); },
         vsomeip::ANY_MAJOR, vsomeip::ANY_MINOR);
-    app_->register_message_handler(kGuidance, kInstance, kGuiding,
-                                   [this](const std::shared_ptr<vsomeip::message> &m) { on_guiding(m); });
-    app_->register_subscription_status_handler(
-        kGuidance, kInstance, kGuidingGroup, kGuiding,
-        [](const vsomeip::service_t, const vsomeip::instance_t, const vsomeip::eventgroup_t, const vsomeip::event_t,
-           const uint16_t code) {
-            if (code == 0)
-                log_info("guidance: whether the navigation guides, subscribed");
-            else
-                log_warn("guidance: the guiding's subscription refused (%u): an empty box is no card at once",
-                         (unsigned)code);
-        },
-        true);
+    app_->register_message_handler(kGuidance, kInstance, kGuidanceState,
+                                   [this](const std::shared_ptr<vsomeip::message> &m) { on_guiding(m, false); });
+    app_->register_message_handler(kGuidance, kInstance, kGuidingProvider,
+                                   [this](const std::shared_ptr<vsomeip::message> &m) { on_guiding(m, true); });
+    app_->register_message_handler(kGuidance, kInstance, kDestination,
+                                   [this](const std::shared_ptr<vsomeip::message> &m) { on_destination(m); });
+    for (const auto &f : kGuidanceFields) {
+        const char *name = f.name;
+        app_->register_subscription_status_handler(
+            kGuidance, kInstance, f.group, f.event,
+            [name](const vsomeip::service_t, const vsomeip::instance_t, const vsomeip::eventgroup_t,
+                   const vsomeip::event_t, const uint16_t code) {
+                if (code == 0)
+                    log_info("guidance: the navigation's %s subscribed", name);
+                else
+                    log_warn("guidance: the navigation's %s: subscription refused (%u)", name, (unsigned)code);
+            },
+            true);
+    }
     app_->request_service(kService, kInstance, kMajor, vsomeip::ANY_MINOR);
     app_->request_service(kGuidance, kInstance, kGuidanceMajor, vsomeip::ANY_MINOR);
     std::shared_ptr<vsomeip::application> app = app_;
@@ -125,8 +191,10 @@ void GuidanceLink::stop()
         app_->release_event(kService, kInstance, kEvent);
     }
     if (guide_subscribed) {
-        app_->unsubscribe(kGuidance, kInstance, kGuidingGroup);
-        app_->release_event(kGuidance, kInstance, kGuiding);
+        for (const auto &f : kGuidanceFields) {
+            app_->unsubscribe(kGuidance, kInstance, f.group);
+            app_->release_event(kGuidance, kInstance, f.event);
+        }
     }
     app_->release_service(kService, kInstance);
     app_->release_service(kGuidance, kInstance);
@@ -160,31 +228,70 @@ void GuidanceLink::on_guide_availability(bool up)
         if (up == guide_up_)
             return;
         guide_up_ = up;
-        if (up)
+        if (up) {
             guide_up_since_ = std::chrono::steady_clock::now();
-        else
-            card_.forget_guiding();
+        } else {
+            card_.set_state(-1);
+            card_.set_provider(-1);
+            arrival_.clear();
+        }
     }
     log_info("guidance: the navigation's Guidance service %s", up ? "offered" : "gone");
     wake();
 }
 
-void GuidanceLink::on_guiding(const std::shared_ptr<vsomeip::message> &msg)
+void GuidanceLink::on_guiding(const std::shared_ptr<vsomeip::message> &msg, bool provider)
 {
     const std::shared_ptr<vsomeip::payload> pl = msg ? msg->get_payload() : nullptr;
-    if (!pl || pl->get_length() < 4)
+    const int v = pl ? u32_payload(pl->get_data(), pl->get_length()) : -1;
+    if (v < 0)
         return;
-    const vsomeip::byte_t *d = pl->get_data();
-    const bool on = ((uint32_t)d[0] << 24 | (uint32_t)d[1] << 16 | (uint32_t)d[2] << 8 | (uint32_t)d[3]) != 0;
-    bool changed;
+    int was, now;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        changed = card_.guiding() != (on ? 1 : 0);
-        card_.set_guiding(on);
+        was = card_.guiding();
+        if (provider)
+            card_.set_provider(v);
+        else
+            card_.set_state(v);
+        now = card_.guiding();
+        if (now == 0 && was != 0)
+            arrival_.clear();   /* the route's: a new one sends its own */
     }
-    if (changed)
-        log_info("guidance: the navigation %s", on ? "guides" : "does not guide");
+    log_info("guidance: the navigation's %s %d", provider ? "guidingProvider" : "guidanceState", v);
+    if (now != was)
+        log_info("guidance: the navigation %s", now == 1 ? "guides" : now == 0 ? "does not guide" : "guiding not known");
     wake();
+}
+
+void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
+{
+    const std::shared_ptr<vsomeip::payload> pl = msg ? msg->get_payload() : nullptr;
+    if (!pl)
+        return;
+    const vsomeip::byte_t *d = pl->get_data();
+    const size_t n = pl->get_length();
+    const std::string arrival = arrival_time(d, n);
+    const std::string bytes(reinterpret_cast<const char *>(d), n);
+    const auto now = std::chrono::steady_clock::now();
+    bool log_it, changed;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        changed = arrival != arrival_;
+        log_it = bytes != logged_destination_ &&
+                 (changed || logged_destination_.empty() || now - destination_logged_at_ >= kDestinationLogEvery);
+        if (log_it) {
+            logged_destination_ = bytes;
+            destination_logged_at_ = now;
+        }
+        arrival_ = arrival;
+    }
+    if (log_it)
+        log_info("guidance: finalDestinationInfo, %zu bytes%s: %s (arrival %s)", n,
+                 n > kDestinationLogBytes ? " (the first 400)" : "", hex(d, n < kDestinationLogBytes ? n : kDestinationLogBytes).c_str(),
+                 arrival.empty() ? "none" : arrival.c_str());
+    if (changed)
+        wake();
 }
 
 void GuidanceLink::on_message(const std::shared_ptr<vsomeip::message> &msg)
@@ -244,7 +351,9 @@ bool GuidanceLink::take(Maneuver *m)
         logged_events_.insert(events.begin(), events.end());
         logged_units_.insert(units.begin(), units.end());
         /* each pass, as a hold's time runs out too (guided_card.h) */
-        const Maneuver shown = card_.shown(steady_ms());
+        Maneuver shown = card_.shown(steady_ms());
+        if (shown.kind != Maneuver::None && card_.guiding() != 0)
+            shown.arrival = arrival_;
         if (shown != published_) {
             published_ = shown;
             *m = shown;
@@ -260,10 +369,13 @@ bool GuidanceLink::take(Maneuver *m)
                  (long long)(kSettleMs / 1000));
     }
     if (guide_subscribe) {
-        app_->request_event(kGuidance, kInstance, kGuiding, std::set<vsomeip::eventgroup_t>{kGuidingGroup},
-                            vsomeip::event_type_e::ET_UNKNOWN, vsomeip::reliability_type_e::RT_UNKNOWN);
-        app_->subscribe(kGuidance, kInstance, kGuidingGroup, kGuidanceMajor);
-        log_info("guidance: asking whether the navigation guides, its Guidance service offered %lld s ago",
+        for (const auto &f : kGuidanceFields) {
+            app_->request_event(kGuidance, kInstance, f.event, std::set<vsomeip::eventgroup_t>{f.group},
+                                vsomeip::event_type_e::ET_UNKNOWN, vsomeip::reliability_type_e::RT_UNKNOWN);
+            app_->subscribe(kGuidance, kInstance, f.group, kGuidanceMajor);
+        }
+        log_info("guidance: asking for whether the navigation guides and its arrival time, its Guidance service "
+                 "offered %lld s ago",
                  (long long)(kSettleMs / 1000));
     }
     if (first)

@@ -2,15 +2,17 @@
 
 ## Unreleased
 
-A turn card can show the next manoeuvre over the cluster map, below the
-position arrow or at the top, while the BMW navigation guides, CarPlay's
-guidance included: a turn, a fork, a roundabout's exit or the destination,
-with the distance and the road. It is off unless turned on in the app.
+A turn card shows the next manoeuvre and the arrival time over the cluster
+map while the BMW navigation guides, CarPlay's guidance included: a turn, a
+fork, a roundabout's exit or the destination, with the distance and the
+road. It is at the top of the map unless the app's Turn card says Below the
+arrow or Off.
 
-While the turn card shows, CarPlay's patch asks the phone for the map
-alone, so Apple Maps does not draw its own turn card, nor its arrival-time
-card, below ours. A change of the app's Turn card reconnects CarPlay at once
-where the tool may restart it, else it takes effect at CarPlay's next start.
+Apple Maps, Google Maps, Waze and Yandex Maps put the car's arrow in the
+middle of the cluster map: CarPlay's patch gives the phone a narrow safe
+area down the middle of the map (8x368 at 534,72) and asks it for the map
+alone, without its own turn card or arrival time. An update plans the patch
+with them; a safe area set with `--safe` stays.
 
 ## 0.14.31
 

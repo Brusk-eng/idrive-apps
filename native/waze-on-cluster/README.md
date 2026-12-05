@@ -143,19 +143,19 @@ take `fresh_ms`, only a map its host hides counts as not seen.
 the cluster is hidden (cluster-render README, "Guide hold"). The app's
 **Hide BMW's turn box** checkbox turns that off and on at once.
 
-**Turn card.** The next manoeuvre (an arrow, the distance and the road) as
-an image layer over the cluster map (`src/turn_card.h`): below the phone's
-position arrow and the street name it writes there, compact (all on one
-line); at the top of the map, on two lines; or none (the default). It
-shows and hides with the map, on the map slot only (not while
-hosted, not on the HUD). The app's **Turn card** sets where, kept in
-`turn_card_state_file`. While it shows, CarPlay's patch asks the phone for
-the map alone, so a phone that draws a turn card of its own (Apple Maps)
-does not draw a second one; its arrival-time card goes too. A change of
-the setting restarts CarPlay where the tool may, so the phone follows it at
-once, else from CarPlay's next start (PATCH.md, Edit 6). The arrows follow BMW's own: a heavy white way to
-go, the roads not taken (a fork's other branch, the motorway left, a
-roundabout's ring) grey. The text is antialiased Roboto drawn ahead of time
+**Turn card.** The next manoeuvre (an arrow, the distance and the road)
+and the arrival time as an image layer over the cluster map
+(`src/turn_card.h`): at the top of the map, on two lines (the default);
+below the phone's position arrow and the street name it writes there,
+compact (all on one line); or none. It shows and hides with the map, on
+the map slot only (not while hosted, not on the HUD). The app's **Turn
+card** sets where, kept in `turn_card_state_file`. CarPlay's patch asks
+the phone for the map alone, so the phone draws no turn card or arrival
+time of its own there, and centres its car arrow in a narrow safe area
+down the middle of the map, where every navigation app then puts it
+(PATCH.md, Edit 4 "Safe area" and Edit 6). The arrows follow BMW's own: a
+heavy white way to go, the roads not taken (a fork's other branch, the
+motorway left, a roundabout's ring) grey. The text is antialiased Roboto drawn ahead of time
 (`src/card_font.h`, `tools/card_font.py`; Apache License 2.0,
 `LICENSES/Apache-2.0.txt`), with Latin, Greek and Cyrillic letters; a line
 that does not fit ends in an ellipsis. `make build/host/turn_card_preview`
@@ -173,9 +173,17 @@ kilometres. A kind not seen on a drive yet (a ferry, a motorway entry) gets
 a plain mark, with the distance and road still shown, and the log names its
 number once, never the road. The box empties now and then while the
 navigation guides (a route's start, a recalculation); the tool also reads
-whether it guides (Guidance 0xFB1A, event 0x8015), and while it does the
-card keeps an instruction with no distance (the way out) through those
-spells and one with a distance for 2.5 s (`src/guided_card.h`). While the app sends a
+whether it guides (Guidance 0xFB1A: guidanceState, event 0x8002, for BMW's
+own route, and guidingProvider, event 0x8015, for CarPlay's or Android
+Auto's), and while it does the card keeps an instruction with no distance
+(the way out) through those spells and one with a distance for 2.5 s
+(`src/guided_card.h`). The arrival time, `HH:MM` after a small chequered
+flag at the end of the card's first line, is the destination's as the
+navigation has it (Guidance's finalDestinationInfo, event 0x8005,
+`src/arrival.h`); the card shows none while it is not known or does not
+read as a time, and the log has that event's payload in hex. The tool
+loads the unit's libvsomeip3 at run time, so it starts on head-unit
+software without vsomeip 3 too. While the app sends a
 manoeuvre (its **Show an example**), the card shows the app's until the
 app sends `none`, or for 12 s at most (`src/card_choice.h`): the app's own
 end does not come while its page is in the background.

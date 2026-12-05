@@ -6,10 +6,11 @@
  *
  * The card is kTurnCardW x kTurnCardH, straight alpha: a dark rounded plate,
  * the arrow in its left square, the distance on the first line and the road
- * on the second. Below the arrow it is compact, kTurnCardCompactH high: the
- * arrow smaller and the distance and road side by side on one line. The
- * arrows are drawn as BMW's own are: a heavy white way to
- * go, the roads not taken grey, a right-hand kind the mirror of its
+ * on the second, the arrival time, after a small chequered flag, at the
+ * first line's right end. Below the arrow it is compact, kTurnCardCompactH
+ * high: the arrow smaller and the distance, road and arrival time side by
+ * side on one line. The arrows are drawn as BMW's own are: a heavy white
+ * way to go, the roads not taken grey, a right-hand kind the mirror of its
  * left-hand one. The text is antialiased Roboto (card_font.h), accents and
  * all; a line that does not fit ends in an ellipsis. */
 #ifndef WOC_TURN_CARD_H
@@ -63,10 +64,12 @@ struct Maneuver {
     int exit_deg = 0;
     std::string distance;   /* as shown: "200 m" */
     std::string road;       /* the road after the manoeuvre, or its description */
+    std::string arrival;    /* the arrival time at the destination, "HH:MM"; "" none */
 
     bool operator==(const Maneuver &o) const
     {
-        return kind == o.kind && exit_deg == o.exit_deg && distance == o.distance && road == o.road;
+        return kind == o.kind && exit_deg == o.exit_deg && distance == o.distance && road == o.road &&
+               arrival == o.arrival;
     }
     bool operator!=(const Maneuver &o) const { return !(*this == o); }
 };

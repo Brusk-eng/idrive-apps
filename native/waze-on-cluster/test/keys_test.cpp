@@ -48,10 +48,12 @@ int main()
     const bool loads = shipped.load("waze-on-cluster.conf", &err);
     ok("the shipped waze-on-cluster.conf loads with the defined keys" + (loads ? std::string() : ": " + err), loads);
     ok("guidance is on as shipped", shipped.num("guidance") == 1);
+    ok("the turn card at the top as shipped", shipped.str("turn_card") == "top");
 
     cld::Config defaults;
     define_keys(&defaults);
     ok("guidance is on by default", defaults.num("guidance") == 1);
+    ok("the turn card at the top by default", defaults.str("turn_card") == "top");
     std::string bad;
     ok("an undefined key is still refused", !defaults.set_pair("no_such_key=1", &bad) && !bad.empty());
 

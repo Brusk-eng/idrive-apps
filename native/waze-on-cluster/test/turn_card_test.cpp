@@ -5,10 +5,13 @@
  * too wide cut with an ellipsis; a card with a plate, an arrow and text, a
  * plain mark for an arrow not known, and none for no manoeuvre; mirrored
  * arrows; roads not taken grey; a change of the distance alone touching
- * only the text's rows; the compact card, all on one line; the app's
- * example over the navigation's manoeuvre until it ends, on its own once
- * its time is up (card_choice.h); the setting off by default, the app's choice kept
- * across a restart, other values refused or read as off. */
+ * only the text's rows; the arrival time and its flag at the first line's
+ * end, the distance and the road kept clear of it; the compact card, all on
+ * one line, the arrival time at its end; the app's example over the
+ * navigation's manoeuvre until it ends, on its own once its time is up
+ * (card_choice.h); the setting as the configuration says without a saved
+ * choice, the app's choice kept across a restart, other values refused or
+ * read as off. */
 #include <unistd.h>
 
 #include <cstdio>
@@ -182,6 +185,39 @@ int main()
     ok("sharp right: up the left, the head down on the right",
        white(sharp, 12, 30, 26, 50) > 40 && white(sharp, 36, 26, 54, 46) > 25);
 
+    /* the arrival time at the first line's end */
+    {
+        Maneuver a;
+        a.kind = Maneuver::Left;
+        a.distance = "200 m";
+        a.road = "Rua Exemplo";
+        std::vector<uint8_t> plain, eta, eta_alone, long_dist;
+        render_turn_card(a, &plain);
+        a.arrival = "14:05";
+        render_turn_card(a, &eta);
+        ok("arrival: its time at the first line's end, light text", light(eta, 300, 10, 348, 29) > 25 &&
+                                                                       light(plain, 260, 10, 348, 29) == 0);
+        ok("arrival: a chequered flag before it", white(eta, 270, 10, 300, 29) > 8 && grey(eta, 270, 10, 300, 29) > 8);
+        ok("arrival: the road's line as it was", std::memcmp(&eta[(size_t)32 * kTurnCardW * 4], &plain[(size_t)32 * kTurnCardW * 4],
+                                                             (size_t)(kTurnCardH - 32) * kTurnCardW * 4) == 0);
+        a.road.clear();
+        render_turn_card(a, &eta_alone);
+        ok("arrival: with the distance alone, on its middle line",
+           light(eta_alone, 300, 20, 348, 39) > 25 && light(eta_alone, 300, 0, 348, 18) == 0);
+        a.road = "Rua Exemplo";
+        a.distance = "1.234.567,8 km";
+        render_turn_card(a, &long_dist);
+        ok("arrival: a long distance cut before the flag", white(long_dist, 250, 7, 278, 30) < 4 &&
+                                                              light(long_dist, 300, 10, 348, 29) > 25);
+        std::vector<uint8_t> low_eta;
+        a.distance = "200 m";
+        a.road = "Avenida Muito Comprida do Exemplo";
+        render_turn_card(a, &low_eta, true);
+        ok("compact: the arrival time at the line's end, the road cut before the flag",
+           light(low_eta, 300, 8, 348, 30) > 25 && white(low_eta, 270, 8, 300, 30) > 6 &&
+               light(low_eta, 130, 8, 274, 30) > 40 && light(low_eta, 275, 0, 287, kTurnCardCompactH) == 0);
+    }
+
     /* the compact card below the arrow: one line */
     m.kind = Maneuver::Left;
     m.distance = "200 m";
@@ -233,7 +269,8 @@ int main()
 
     const std::string path = "/tmp/woc-turn-card-test-" + std::to_string(getpid()) + ".conf";
     unlink(path.c_str());
-    ok("default: off", TurnCardSetting("off", path).mode() == TurnCardSetting::Off);
+    ok("no saved choice: the configuration's top, as shipped", TurnCardSetting("top", path).mode() == TurnCardSetting::Top);
+    ok("no saved choice: the configuration's off", TurnCardSetting("off", path).mode() == TurnCardSetting::Off);
     ok("the configuration's bottom and top",
        TurnCardSetting("bottom", path).mode() == TurnCardSetting::Bottom &&
            TurnCardSetting("top", path).mode() == TurnCardSetting::Top);

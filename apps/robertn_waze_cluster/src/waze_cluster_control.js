@@ -105,9 +105,9 @@ const RESTART_FAILED = { refused: 'not accepted', stayed: 'the head unit stayed 
 
 /* The native central-map slot's size, which the patch advertises to the phone. */
 const SIZE = '1088x480';
-/* The safe area CarPlay's Patch button writes: where the phone keeps its guidance UI,
- * inside the part of the map the gauges leave visible. */
-const SAFE = '504x368+286+72';
+/* The safe area CarPlay's Patch button writes: a narrow strip down the middle of the
+ * part of the map the gauges leave visible, where the phone centres its car arrow. */
+const SAFE = '8x368+534+72';
 /* The HUD map's size: HUD_STEP_PCT steps from HUD_MIN_PCT to HUD_MAX_PCT (85 %, the widest the HUD shows
  * whole), HUD_SIZE_STEPS of them. Standard (0) counts as HUD_STANDARD_PCT, about what the fitted box is. */
 const HUD_MIN_PCT = 30, HUD_MAX_PCT = 85, HUD_STEP_PCT = 5, HUD_STANDARD_PCT = 57;
@@ -401,8 +401,6 @@ class WazeClusterControl extends EventEmitter {
         this._storedWaits = [];     /* showStored's, until the render shows them */
         this._isOpen = false;
         this.writes = 0;            /* map settings written to patchd */
-        this._turnCardAsked = null;  /* the turn card asked of the render, until its status shows it */
-        this._turnCardSync = false;  /* patchd still to be told of a turn card change */
 
         this.render = new LineSocket({
             path: o.renderPath || RENDER_PATH,
@@ -421,13 +419,12 @@ class WazeClusterControl extends EventEmitter {
         const reset = () => {
             this.renderStatus = null;
             this._askedShownOn = null;
-            this._turnCardAsked = null;
             this._clearAskedHud();
             this.emit('change');
         };
         this.render.on('connect', reset);
         this.render.on('close', reset);
-        this.patch.on('connect', () => { this._forget(); this._syncTurnCard(); this.emit('change'); });
+        this.patch.on('connect', () => { this._forget(); this.emit('change'); });
         this.patch.on('close', () => { this._forget(); this._restartRequested = false; this.emit('change'); });
     }
 
@@ -908,11 +905,11 @@ class WazeClusterControl extends EventEmitter {
     }
 
     /* A patch other than the one CarPlay's Patch button writes: another capture sink,
-     * panel, size or safe area, from an older app, or the cluster map URL without
-     * the arrival-time card. */
+     * panel, size or safe area, from an older app, or the URLs the phone is asked for
+     * in a form an earlier release wrote. */
     _outdated(ps) {
         return !!((ps.mode && ps.mode !== 'avb') || (ps.panel && ps.panel !== 'high') ||
-            (ps.res && ps.res !== SIZE) || (ps.safe && ps.safe !== SAFE) || ps.mapurl === 'no-eta');
+            (ps.res && ps.res !== SIZE) || (ps.safe && ps.safe !== SAFE) || ps.mapurl === 'outdated');
     }
 
     /* ---- the turn card over the map ---- */
@@ -940,18 +937,7 @@ class WazeClusterControl extends EventEmitter {
     nextTurnCard() {
         if (this.canSetTurnCard()) {
             const next = TURN_CARD_MODES[(TURN_CARD_MODES.indexOf(this.turnCard()) + 1) % TURN_CARD_MODES.length];
-            this._turnCardAsked = next;
             this.render.send({ cmd: 'turn_card', mode: next });
-        }
-    }
-
-    /* CarPlay's patch follows the turn card: patchd plans its ShowUI URL
-     * from the choice the render saved, so it is told once the render shows
-     * the new one, or once it is connected again. */
-    _syncTurnCard() {
-        if (this._turnCardSync && this.patch.connected()) {
-            this._turnCardSync = false;
-            this.patch.send({ cmd: 'turn-card' });
         }
     }
 
@@ -1353,11 +1339,6 @@ class WazeClusterControl extends EventEmitter {
             }
             this._applyStored();
             this._storedShown();
-            if (this._turnCardAsked && msg.turn_card === this._turnCardAsked) {
-                this._turnCardAsked = null;
-                this._turnCardSync = true;
-                this._syncTurnCard();
-            }
             this.emit('change');
         }
     }

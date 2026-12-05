@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Writes every kind of turn card, over a map-coloured ground, as one PAM
  * picture (RGB_ALPHA), to look at the drawing; "compact" the compact cards
- * (below the arrow):
+ * (below the arrow), "eta" each with an arrival time:
  *
- *   make build/host/turn_card_preview && build/host/turn_card_preview [compact] > cards.pam
+ *   make build/host/turn_card_preview && build/host/turn_card_preview [compact] [eta] > cards.pam
  */
 #include <cstdio>
 #include <string>
@@ -15,7 +15,11 @@ using namespace woc;
 
 int main(int argc, char **argv)
 {
-    const bool compact = argc > 1 && std::string(argv[1]) == "compact";
+    bool compact = false, eta = false;
+    for (int i = 1; i < argc; i++) {
+        compact = compact || std::string(argv[i]) == "compact";
+        eta = eta || std::string(argv[i]) == "eta";
+    }
     const unsigned ch = compact ? kTurnCardCompactH : kTurnCardH;
     struct Case {
         Maneuver::Kind kind;
@@ -60,6 +64,11 @@ int main(int argc, char **argv)
         m.exit_deg = cases[k].exit;
         m.distance = cases[k].dist;
         m.road = cases[k].road;
+        if (eta) {
+            char at[8];
+            std::snprintf(at, sizeof at, "%02d:%02d", (8 + k) % 24, (k * 7) % 60);
+            m.arrival = at;
+        }
         std::vector<uint8_t> card;
         render_turn_card(m, &card, compact);
         const int ox = pad + (k % cols) * ((int)kTurnCardW + pad), oy = pad + (k / cols) * ((int)ch + pad);
