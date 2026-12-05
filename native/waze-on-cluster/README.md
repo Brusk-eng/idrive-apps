@@ -149,8 +149,8 @@ and the arrival time as an image layer over the cluster map
 below the phone's position arrow and the street name it writes there,
 compact (all on one line); or none. It shows and hides with the map, on
 the map slot only (not while hosted, not on the HUD). The app's **Turn
-card** sets where, kept in `turn_card_state_file`. CarPlay's patch asks
-the phone for the map alone, so the phone draws no turn card or arrival
+card** sets where, kept in `turn_card_state_file`. Where the carplay
+build allows it, CarPlay's patch asks the phone for the map alone, so the phone draws no turn card or arrival
 time of its own there, and centres its car arrow in a narrow safe area
 down the middle of the map, where every navigation app then puts it
 (PATCH.md, Edit 4 "Safe area" and Edit 6). The arrows follow BMW's own: a

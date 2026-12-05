@@ -350,8 +350,9 @@ This tool's geometry has its 138x61 mm physical size, the view area at (0,0)
 and a safe area inside the frame, so the safe areas earlier releases wrote
 (504x368 at (286, 72): `f8010000` and `70010000 1e014800`; 0.10.6's 476x306
 at (306, 72): `dc010000` and `32010000 32014800`) read as patched, and a
-plan writes the build's default ("Safe area") in their place. A stock geometry has another physical size and a
-safe area inside the frame; any other geometry is not recognised.
+plan writes the build's default ("Safe area") in their place. A stock
+geometry has another physical size and a safe area inside the frame; any
+other geometry is not recognised.
 `--res stock` and `--panel mid` write the backup's stock immediates back.
 
 ### Safe area
