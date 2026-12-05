@@ -24,10 +24,11 @@
  * box's empty spells (guided_card.h); and the destination's arrival time,
  * its finalDestinationInfo (event 0x8005 in eventgroup 0x0005, arrival.h).
  * The arrival time goes with the navigation's manoeuvre on the card, and is
- * dropped when the navigation stops guiding. Each change of that event's
- * payload is logged in hex (its first 400 bytes), at most one a minute but
- * at once when the arrival time it gives changes, to check its layout
- * against a drive.
+ * dropped when the navigation stops guiding. The log has that event's
+ * length and its first 26 bytes in hex, the ones the card reads, never the
+ * rest (the destination's position and more): each change of them, at
+ * most one a minute but at once when the arrival time changes, to check
+ * their layout against a drive.
  *
  * vsomeip is the unit's libvsomeip3.so.3, loaded at start(): the binary
  * does not link it, so it starts on head-unit software without vsomeip 3

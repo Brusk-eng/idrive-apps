@@ -37,9 +37,10 @@ const struct {
 const vsomeip::event_t kGuidanceState = 0x8002, kGuidingProvider = 0x8015, kDestination = 0x8005;
 const char kAppName[] = "woc-guidance";
 const char kVsomeipLib[] = "libvsomeip3.so.3";
-/* finalDestinationInfo's payload in the log: its first bytes, and a change
- * at most this often unless the arrival time changes */
-const size_t kDestinationLogBytes = 400;
+/* finalDestinationInfo in the log: its length and its fixed part, the
+ * bytes the card reads (arrival.h), never what follows (the destination's
+ * position and more); a change of that part at most this often unless the
+ * arrival time changes */
 const std::chrono::seconds kDestinationLogEvery(60);
 
 int64_t steady_ms()
@@ -272,7 +273,8 @@ void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
     const vsomeip::byte_t *d = pl->get_data();
     const size_t n = pl->get_length();
     const std::string arrival = arrival_time(d, n);
-    const std::string bytes(reinterpret_cast<const char *>(d), n);
+    const size_t fixed = n < kArrivalFixedBytes ? n : kArrivalFixedBytes;
+    const std::string bytes(reinterpret_cast<const char *>(d), fixed);
     const auto now = std::chrono::steady_clock::now();
     bool log_it, changed;
     {
@@ -287,8 +289,7 @@ void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
         arrival_ = arrival;
     }
     if (log_it)
-        log_info("guidance: finalDestinationInfo, %zu bytes%s: %s (arrival %s)", n,
-                 n > kDestinationLogBytes ? " (the first 400)" : "", hex(d, n < kDestinationLogBytes ? n : kDestinationLogBytes).c_str(),
+        log_info("guidance: finalDestinationInfo, %zu bytes, the first %zu: %s (arrival %s)", n, fixed, hex(d, fixed).c_str(),
                  arrival.empty() ? "none" : arrival.c_str());
     if (changed)
         wake();

@@ -102,7 +102,16 @@
  *                    aa.removable the same for aapd and aapd.conf
  *                    mode (when patched): fifo | udp | avb
  *                    res, safe (when the IC_HIGH geometry is patched): the
- *                    advertised size "WxH" and its safe area "WxH+X+Y", else null
+ *                    advertised size "WxH" and its safe area "WxH+X+Y", else
+ *                    null; safe is null too while it is the default this
+ *                    version plans for that size on that build (8x368+534+72
+ *                    at 1088x480, 504x368+286+72 on a build without the
+ *                    ShowUI URL edit; carplay_patch.js defaultSafeKey), so an
+ *                    app that compares it with another default it knows
+ *                    (504x368+286+72, apps up to 0.6.21) does not call this
+ *                    version's patch outdated; any other safe area (--safe,
+ *                    full, an earlier release's) is reported as it is. The
+ *                    "logs" reply carries the safe area as it is.
  *                    carplay (after an apply/revert that changed the binary):
  *                    restarted | deferred (takes effect at the next head-unit
  *                    start; state is unknown with that reason until then)
@@ -798,10 +807,13 @@ function editState(text, known) {
         : e5 === 'PATCHED' || e6 === 'PATCHED' ? 'map' : e5 === 'ORIGINAL' || e6 === 'ORIGINAL' ? 'off' : null;
     var state, mode = null, reason = null;
     var res = resMatch ? resMatch[1] : null;
-    /* The advertised safe area as "WxH+X+Y". A patched binary with another
-     * safe area than the one CarPlay's Patch button writes is still
-     * patched; the app compares the two and offers that button. */
+    /* The advertised safe area as "WxH+X+Y", and whether it is the default
+     * this version plans for that size on this build (the ShowUI URL edit
+     * found or not). A patched binary with another safe area than the one
+     * CarPlay's Patch button writes is still patched; the app offers that
+     * button. */
     var safe = safeMatch ? safeMatch[1] + '+' + safeMatch[2] + '+' + safeMatch[3] : null;
+    var safeDefault = !!safe && safe === require('./carplay_patch.js').defaultSafeKey(res, !/^showui:\s+NOT APPLIED/m.test(text));
     var resOk = !variant || variant[1] !== 'HIGH' || !!resMatch;
     if (!known) state = 'unknown';
     else if (variant && selfstart && resOk && (sinkRedirected || sinkOriginal)) {
@@ -819,7 +831,7 @@ function editState(text, known) {
     }
     else if (/variant:\s+ORIGINAL/.test(text) && sinkOriginal) state = 'original';
     else state = 'unknown';
-    return { state: state, mode: mode, reason: reason, res: res, safe: safe, mapurl: mapurl, panel: variant ? variant[1].toLowerCase() : null,
+    return { state: state, mode: mode, reason: reason, res: res, safe: safe, safeDefault: safeDefault, mapurl: mapurl, panel: variant ? variant[1].toLowerCase() : null,
              ours: !!(variant || selfstart || resMatch || sinkRedirected) };
 }
 
@@ -911,7 +923,7 @@ function readState(cb, fresh) {
         var carplay = null, binary = state;
         var pending = readPending(CP);
         if (pending) { state = 'unknown'; mode = null; reason = pending.reason; carplay = 'deferred'; }
-        var st = { state: state, panel: es.panel, mode: mode, res: res, safe: safe, mapurl: mapurl, reason: reason, carplay: carplay,
+        var st = { state: state, panel: es.panel, mode: mode, res: res, safe: safe, safeDefault: es.safeDefault, mapurl: mapurl, reason: reason, carplay: carplay,
                         pending: pending ? pending.action || 'apply' : null, pendingBy: pending ? pending.by : null,
                         conflict: conflict, coding: coding, binary: binary, known: known, backup: hasBackup, restorable: restorable, recovered: recovered(TARGET),
                         otherBuild: !!other, replaced: replaced,
@@ -1013,7 +1025,7 @@ function inmemOverlay(t, st, cb) {
  * the status shows. */
 function cpOverlayState(text) {
     var es = editState(text, true);
-    return { state: es.state, mode: es.mode, reason: es.reason, show: { panel: es.panel, res: es.res, safe: es.safe, mapurl: es.mapurl } };
+    return { state: es.state, mode: es.mode, reason: es.reason, show: { panel: es.panel, res: es.res, safe: es.safe, safeDefault: es.safeDefault, mapurl: es.mapurl } };
 }
 
 /* aapd's: every site patched and the geometry of the copy it reads. */
@@ -1194,7 +1206,8 @@ function status(extra, aaExtra, opts) {
     function done() {
         if (--left) return;
         var cpBusy = busy === 'carplay';
-        var msg = { ev: 'status', state: cpBusy ? 'busy' : st.state, panel: st.panel, mode: st.mode, res: st.res, safe: st.safe, mapurl: st.mapurl,
+        /* safe: null for the default (the protocol, above) */
+        var msg = { ev: 'status', state: cpBusy ? 'busy' : st.state, panel: st.panel, mode: st.mode, res: st.res, safe: st.safeDefault ? null : st.safe, mapurl: st.mapurl,
                     removable: !!(st.restorable || st.removable), busy: busy || (rebooting ? 'restart' : null), restart: restartMsg() };
         if (!cpBusy && st.reason) msg.reason = st.reason;
         if (!cpBusy && st.carplay) msg.carplay = st.carplay;

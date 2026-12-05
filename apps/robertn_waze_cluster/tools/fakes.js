@@ -242,7 +242,7 @@ class FakePatch extends LineServer {
         this.state = 'original';   /* original | patched | unknown | error */
         this.panel = null;
         this.res = null;    /* the advertised geometry patchd reports: "WxH" */
-        this.safe = null;   /* and its safe area: "WxH+X+Y" */
+        this.safe = null;   /* and its safe area: "WxH+X+Y", null for the default */
         this.mapurl = undefined;   /* the URL edits: 'map' | 'outdated' | 'off' | null; undefined: a daemon that does not send it */
         this.carplay = null;  /* 'deferred' once a patch is written but not active */
         this.pending = null;  /* 'apply' | 'revert': the change waiting for a head-unit start */
@@ -447,7 +447,7 @@ class FakePatch extends LineServer {
                 /* The geometry the patcher writes: the high panel's size and
                  * safe area; the mid panel keeps the stock geometry. */
                 this.res = msg.panel === 'high' ? '1088x480' : null;
-                this.safe = msg.panel === 'high' ? '8x368+534+72' : null;
+                this.safe = null;   /* the default, or none on the mid panel */
                 if (this.mapurl !== undefined) this.mapurl = 'map';
                 this.reason = 'restarted';
                 this.log('apply done');

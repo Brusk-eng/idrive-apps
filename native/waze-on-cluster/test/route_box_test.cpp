@@ -7,8 +7,8 @@
  * direction, a fork's side, a roundabout's exit and the destination's side
  * as the card's arrow, and the plain mark for a kind or direction not known;
  * the distance's text and unit, metres and kilometres; a
- * text's length never taken for its direction (the mistake of the first
- * reading); the list mid-rebuild keeping the card; cut, garbled and
+ * text's length never taken for its direction; the list mid-rebuild
+ * keeping the card; cut, garbled and
  * implausible input read without a fault and without inventing events; the
  * card held through the box's empty spells while the navigation guides, as
  * its guidanceState or guidingProvider says, for CarPlay, Android Auto and
@@ -190,8 +190,8 @@ int main()
            route_box_maneuver(e, &m) && m.kind == Maneuver::Right && m.distance == "300 m" && m.road == "Rua Exemplo");
     }
     {
-        /* 15 characters: the first reading took the text's length (31) for
-         * a right turn */
+        /* a 15-letter road: the direction is not read from its string's
+         * length field (31) */
         Payload p;
         p.u32(0).screen(kClusterRouteBox, {turn("80", 4, "Rua Quinze Ltrs", 2)});
         parse(p, kClusterRouteBox, &e);

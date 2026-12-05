@@ -15,7 +15,9 @@
  * alone), in the form with ETA earlier releases wrote, one written, cut
  * short inside either site, each of their checks broken with the other
  * edits patched, a build that adds carplay.conf's options itself left alone;
- * a plan's ShowUI URL the map alone; carplay 22.28.3's stock bytes of both edits
+ * a plan's ShowUI URL the map alone, its default safe area 8x368 at 534,72
+ * there and 504x368 at 286,72 on a build without the ShowUI URL edit, an
+ * explicit --safe either way; carplay 22.28.3's stock bytes of both edits
  * checked against the code they encode. With CARPLAY_BIN, the reference
  * build's sites are the documented offsets; with CARPLAY_BINS (paths
  * separated by `:`), every other build is located or refused as recorded
@@ -383,8 +385,15 @@ try {
         planned.split('\n').some(function (l) { return /^edit showui-1 /.test(l) && l.split(' ')[4] === locator.locate(orig).showui.strBytes; }) &&
         fs.readFileSync(tgt).equals(orig), r.out);
     r = run(['overlay', '--target', tgt, '--plan', mapPlan]);
-    ok('plan: its overlay reads the ShowUI URL PATCHED, the map alone', /^overlay:\s+ok$/m.test(r.out) &&
-        /^showui:\s+PATCHED \(ShowUI asks the phone for maps:\/car\/instrumentcluster\/map, the map alone\)$/m.test(r.out), r.out);
+    ok('plan: its overlay reads the ShowUI URL PATCHED, the map alone, and the default safe area 8x368 at 534,72', /^overlay:\s+ok$/m.test(r.out) &&
+        /^showui:\s+PATCHED \(ShowUI asks the phone for maps:\/car\/instrumentcluster\/map, the map alone\)$/m.test(r.out) &&
+        /^res:\s+PATCHED \(IC_HIGH advertises 1088x480 at 138x61mm, safe 8x368 at 534,72\)$/m.test(r.out), r.out);
+    /* The default safe area by advertised size and what the phone is asked
+     * for, as patchd compares the status with it. */
+    var dsk = require('../carplay_patch.js').defaultSafeKey;
+    ok('defaultSafeKey: 8x368+534+72 for the map alone, 504x368+286+72 for the full cluster page, scaled for another size, none for no size',
+        dsk('1088x480', true) === '8x368+534+72' && dsk('1088x480', false) === '504x368+286+72' && dsk('800x360', true) === '6x276+393+54' &&
+        dsk('800x360', false) === '371x276+210+54' && dsk('16x16', true) === '2x13+8+2' && dsk(null, true) === null);
 
     /* The patch 0.10.2-0.10.3 wrote (the initial URL with ETA, no ShowUI
      * URL edit), and the one 0.9.11-0.10.1 wrote (this initial URL, no
@@ -480,6 +489,18 @@ try {
         r = run(['status', '--target', tgt]);
         ok('ShowUI URL ' + t[0] + ': NOT APPLIED with the reason, the build pristine', r.out.indexOf('showui:    NOT APPLIED (' + t[2] + ')') >= 0 &&
             /known:\s+yes, pristine build/.test(r.out), r.out);
+        /* The phone draws its full cluster page there: the plan's default
+         * safe area is 504x368 at 286,72; an explicit --safe wins. */
+        var nsPlan = path.join(dir, 'noshow.plan');
+        r = run(['plan', '--target', tgt, '--panel', 'high', '--unproven', '--out', nsPlan]);
+        var ov = r.code === 0 ? run(['overlay', '--target', tgt, '--plan', nsPlan]).out : r.out;
+        ok('ShowUI URL ' + t[0] + ': the plan\'s default safe area 504x368 at 286,72, the ShowUI URL left alone',
+            /^res:\s+PATCHED \(IC_HIGH advertises 1088x480 at 138x61mm, safe 504x368 at 286,72\)$/m.test(ov) && /^showui:\s+NOT APPLIED/m.test(ov) &&
+            fs.readFileSync(tgt).equals(noShow), ov);
+        r = run(['plan', '--target', tgt, '--panel', 'high', '--unproven', '--safe', '8x368+534+72', '--out', nsPlan]);
+        ov = r.code === 0 ? run(['overlay', '--target', tgt, '--plan', nsPlan]).out : r.out;
+        ok('ShowUI URL ' + t[0] + ': --safe 8x368+534+72 plans that one', /^res:\s+PATCHED \(IC_HIGH advertises 1088x480 at 138x61mm, safe 8x368 at 534,72\)$/m.test(ov), ov);
+        try { fs.unlinkSync(nsPlan); } catch (e) {}
         r = run(['apply', '--target', tgt, '--panel', 'high', '--unproven', '--yes']);
         b = fs.readFileSync(tgt);
         ok('ShowUI URL ' + t[0] + ': an earlier release\'s patch holds the other edits, not it', r.code === 0 &&

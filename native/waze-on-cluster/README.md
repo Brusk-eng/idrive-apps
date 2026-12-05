@@ -181,7 +181,8 @@ Auto's), and while it does the card keeps an instruction with no distance
 flag at the end of the card's first line, is the destination's as the
 navigation has it (Guidance's finalDestinationInfo, event 0x8005,
 `src/arrival.h`); the card shows none while it is not known or does not
-read as a time, and the log has that event's payload in hex. The tool
+read as a time, and the log has that event's length and the 26 bytes the
+card reads, in hex (not the destination's position after them). The tool
 loads the unit's libvsomeip3 at run time, so it starts on head-unit
 software without vsomeip 3 too. While the app sends a
 manoeuvre (its **Show an example**), the card shows the app's until the

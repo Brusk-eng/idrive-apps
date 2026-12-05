@@ -349,8 +349,8 @@ y), `+0x24` (safe width and height), `+0x2c`, `+0x2e` (safe x, y).
 This tool's geometry has its 138x61 mm physical size, the view area at (0,0)
 and a safe area inside the frame, so the safe areas earlier releases wrote
 (504x368 at (286, 72): `f8010000` and `70010000 1e014800`; 0.10.6's 476x306
-at (306, 72): `dc010000` and `32010000 32014800`) read as patched and a plan
-rewrites them. A stock geometry has another physical size and a
+at (306, 72): `dc010000` and `32010000 32014800`) read as patched, and a
+plan writes the build's default ("Safe area") in their place. A stock geometry has another physical size and a
 safe area inside the frame; any other geometry is not recognised.
 `--res stock` and `--panel mid` write the backup's stock immediates back.
 
@@ -375,11 +375,29 @@ shows the next manoeuvre and the arrival time (README, "Turn card"). y
 starts below the native model badge, which covers the top of the area to
 y ≈ 64. The physical size does not change where the arrow goes.
 
-`--safe WxH+X+Y` writes another (at least 8x16, inside the frame), `--safe
-full` the whole frame; `--res` scales the default, at least 2 px wide.
-`patchd` reports `res` and `safe`, and the app offers CarPlay's Patch
-button when either differs from the default. A high-panel binary with
-stock geometry reads as partially patched.
+**On a build without Edit 6** the phone is asked for its full cluster page
+(ShowUI sends `maps:/car/instrumentcluster`), and the default safe area is
+**504x368 at (286, 72)** (x 286–790, y 72–440), the part of the map the
+gauges and native readouts leave visible:
+
+- x: BMW's own IC_MID safe area (504x456 at (708, 153) on the panel) lies
+  inside the map area at (422, 134); in map-area coordinates it spans
+  x 286–790, between the native speed readout (to x ≈ 170) and consumption
+  readout (from x ≈ 800).
+- y: below the native model badge.
+
+With the full cluster page, a smaller safe area, such as 476x306 at (306,
+72), makes Apple Maps show a black cluster map or its turn card alone. The
+plan chooses the default once it has located Edit 6 in the build.
+
+`--safe WxH+X+Y` writes another (at least 8x16, inside the frame) on any
+build, `--safe full` the whole frame; `--res` scales the default, at least
+2 px wide. `patchd` reports `res`, and `safe` as `null` while it is the
+default for that size on that build, the area itself otherwise (patchd.js,
+the protocol): the app offers CarPlay's Patch button when `res` is not
+1088x480 or `safe` is not `null`, and apps up to 0.6.21, which compare
+`safe` with 504x368+286+72, find nothing to update either. A high-panel
+binary with stock geometry reads as partially patched.
 
 ## Edit 5 — map URL
 

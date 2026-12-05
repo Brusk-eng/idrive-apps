@@ -11,8 +11,10 @@ arrow or Off.
 Apple Maps, Google Maps, Waze and Yandex Maps put the car's arrow in the
 middle of the cluster map: CarPlay's patch gives the phone a narrow safe
 area down the middle of the map (8x368 at 534,72) and asks it for the map
-alone, without its own turn card or arrival time. An update plans the patch
-with them; a safe area set with `--safe` stays.
+alone, without its own turn card or arrival time. On a carplay build where
+the patch cannot ask for the map alone, the safe area stays 504x368 at
+286,72. An update plans the patch with them; a safe area set with `--safe`
+stays.
 
 ## 0.14.31
 

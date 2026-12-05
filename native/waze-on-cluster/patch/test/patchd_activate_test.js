@@ -234,6 +234,13 @@ function asThisVersion(b) {
     Buffer.alloc(64).copy(b, 0x2908a0); b.write('mCinemoCarPlay->ShowUI(\0maps:/car/instrumentcluster/map', 0x2908a0, 'latin1');
     return b;
 }
+/* Whether the app as published up to 0.6.21 calls patchd's status ps
+ * outdated (its waze_cluster_control.js _outdated, word for word but for
+ * its SIZE and SAFE): an update of the tool alone must not trip it. */
+function publishedAppOutdated(ps) {
+    return !!((ps.mode && ps.mode !== 'avb') || (ps.panel && ps.panel !== 'high') ||
+        (ps.res && ps.res !== '1088x480') || (ps.safe && ps.safe !== '504x368+286+72') || ps.mapurl === 'no-eta');
+}
 /* carplay on disk replaced by `b`, as an earlier release's patch left it. */
 function putTarget(b) { fs.writeFileSync(TGT + '.older', b, { mode: 0o755 }); fs.renameSync(TGT + '.older', TGT); }
 
@@ -307,6 +314,8 @@ async function main() {
     st = await daemonStatus();
     ok('patched: patchd reports patched, avb, high, the map alone, nothing pending', st.state === 'patched' && st.mode === 'avb' && st.panel === 'high' &&
         st.mapurl === 'map' && !st.pending && !st.carplay, JSON.stringify(st));
+    ok('patched: the default safe area reported as none, which the published app (0.6.21) does not call outdated', st.safe === null && st.res === '1088x480' &&
+        !publishedAppOutdated(st), JSON.stringify(st));
     before = disk();
     r = hook('activate');
     ok('patched: activate changes nothing, asks for nothing', r.code === 0 && disk() === before && !r.result.reboot && marker() === null && armed(), JSON.stringify(r.result));
@@ -425,7 +434,7 @@ async function main() {
         !fs.existsSync(BAK) && armed() && rec().enabled === true && marker() && marker().action === 'apply' && mem() === 'mixed', JSON.stringify(r.result));
     st = await daemonStatus();
     ok('earlier release\'s patch as it wrote it: patchd reports the pending apply of the plan, its safe area and the map alone', st.pending === 'apply' &&
-        st.carplay === 'deferred' && st.safe === '8x368+534+72' && st.mapurl === 'map', JSON.stringify(st));
+        st.carplay === 'deferred' && st.safe === null && st.res === '1088x480' && st.mapurl === 'map', JSON.stringify(st));
     fresh(SRCBUF);
     earlierPatch();
     putTarget(asThisVersion(fs.readFileSync(TGT)));
@@ -486,7 +495,8 @@ async function main() {
             marker() && marker().action === 'apply', JSON.stringify(r.result));
         headUnitStart();
         st = await daemonStatus();
-        ok(what + ': after the start patchd reports the map alone', st.state === 'patched' && st.mapurl === 'map' && !st.pending, JSON.stringify(st));
+        ok(what + ': after the start patchd reports the map alone, the default safe area as none: not outdated to the published app (0.6.21)',
+            st.state === 'patched' && st.mapurl === 'map' && st.safe === null && !st.pending && !publishedAppOutdated(st), JSON.stringify(st));
         fresh(SRCBUF);
         earlierPatch();
         fs.writeFileSync(TGT, relBuf);

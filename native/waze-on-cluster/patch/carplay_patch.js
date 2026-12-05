@@ -34,9 +34,12 @@
  *            safe area, where the phone keeps its guidance UI and centres its
  *            car arrow, is a narrow strip down the middle of the map's
  *            visible part (8x368 at 534,72), so every navigation app puts
- *            its arrow in the middle. `--res WxH` picks another pixel size
- *            at the same physical size, `--safe` another safe area; `--res
- *            stock`, and `--panel mid`, keep the build's stock geometry.
+ *            its arrow in the middle; on a build without the ShowUI URL edit,
+ *            where the phone draws its full cluster page, the part of the
+ *            map the gauges leave visible (504x368 at 286,72). `--res WxH`
+ *            picks another pixel size at the same physical size, `--safe`
+ *            another safe area; `--res stock`, and `--panel mid`, keep the
+ *            build's stock geometry.
  *
  *   mapurl   the cluster display's initial URL. CarPlay hands the phone an
  *            empty initial URL for the cluster display, so the phone streams
@@ -151,16 +154,22 @@ var SHIPPED = {
  * pixel. Every geometry this tool writes has this physical size, which tells
  * it from a build's stock geometry. */
 var RES_DEFAULT = { w: 1088, h: 480, mmw: 138, mmh: 61 };
-/* The default safe area in the 1088x480 frame (PATCH.md "Safe area"): 8
- * px wide, centred on x 538, the middle of the map the cluster shows, y
- * from below the native model badge. Apple Maps, Google Maps and Waze
- * centre their car arrow in the safe area; Yandex Maps puts it (width -
- * 452) / 2 px right of the safe area's left edge, at the edge in a narrower
- * one. A safe area this narrow puts every one's arrow in the middle. Other
- * --res sizes scale it, at least 2 px wide. A safe area an earlier release wrote (504x368
- * at 286,72; 476x306 at 306,72 by 0.10.6) reads as patched, and the patch
- * rewrites it. */
+/* The default safe areas in the 1088x480 frame (PATCH.md "Safe area"), y
+ * from below the native model badge. Where the ShowUI URL edit asks the
+ * phone for the map alone, 8 px wide, centred on x 538, the middle of the
+ * map the cluster shows: Apple Maps, Google Maps and Waze centre their car
+ * arrow in the safe area; Yandex Maps puts it (width - 452) / 2 px right of
+ * the safe area's left edge, at the edge in a narrower one, so a safe area
+ * this narrow puts every one's arrow in the middle. On a build without that
+ * edit the phone draws its full cluster page, with which Apple Maps showed
+ * a black cluster map or its turn card alone in a safe area smaller than
+ * 504x368 at (286,72), the part of the map the gauges and native readouts
+ * leave visible: that one there. Other --res sizes scale them, at least 2
+ * px wide. A safe area an earlier release wrote (504x368 at 286,72 on a
+ * build with the ShowUI URL edit; 476x306 at 306,72 by 0.10.6) reads as
+ * patched, and the patch rewrites it. */
 var SAFE_DEFAULT = { x: 534, y: 72, w: 8, h: 368 };
+var SAFE_FULL_PAGE = { x: 286, y: 72, w: 504, h: 368 };
 var EDITS = ['variant', 'sink', 'selfstart', 'res'];
 var URL_EDITS = ['mapurl', 'showui'];
 
@@ -454,12 +463,32 @@ function sinkUrlFor(capture, sink) {
     return 'file://' + capture + '?mime_type=video/H264';
 }
 
+/* The default safe area of a w x h advertised size, scaled from the
+ * 1088x480 one: SAFE_DEFAULT where the phone is asked for the map alone
+ * (mapAlone), else SAFE_FULL_PAGE. { safew, safeh, safex, safey }. */
+function defaultSafe(w, h, mapAlone) {
+    var d = mapAlone ? SAFE_DEFAULT : SAFE_FULL_PAGE, dw = RES_DEFAULT.w, dh = RES_DEFAULT.h;
+    var x0 = Math.round(d.x * w / dw), x1 = Math.max(Math.round((d.x + d.w) * w / dw), x0 + 2);
+    var y0 = Math.round(d.y * h / dh), y1 = Math.round((d.y + d.h) * h / dh);
+    return { safew: x1 - x0, safeh: y1 - y0, safex: x0, safey: y0 };
+}
+
+/* The default safe area, as "WxH+X+Y", of the advertised size res ("WxH"),
+ * or null for a res that is not one. */
+function defaultSafeKey(res, mapAlone) {
+    var m = /^([0-9]+)x([0-9]+)$/.exec(res || '');
+    if (!m) return null;
+    var g = defaultSafe(parseInt(m[1], 10), parseInt(m[2], 10), mapAlone);
+    return g.safew + 'x' + g.safeh + '+' + g.safex + '+' + g.safey;
+}
+
 /* The geometry the patch writes, or null for the build's stock IC_HIGH
  * geometry (--res stock and the mid panel; the mid builder is never
  * rewritten). The high panel advertises this tool's display size: --res WxH,
  * or the default, at the map area's physical size, with the default safe
- * area scaled to that size, --safe WxH+X+Y, or --safe full (the whole frame). */
-function resFor(panel, res, safe) {
+ * area for that size (defaultSafe: mapAlone, the build's ShowUI URL edit
+ * written), --safe WxH+X+Y, or --safe full (the whole frame). */
+function resFor(panel, res, safe, mapAlone) {
     if (res !== undefined && panel !== 'high') die('--res rewrites the IC_HIGH geometry; it goes with --panel high');
     if (safe !== undefined && (panel !== 'high' || res === 'stock')) die('--safe sets the safe area of the advertised size; it goes with --panel high, not --res stock');
     if (panel !== 'high' || res === 'stock') return null;
@@ -471,11 +500,8 @@ function resFor(panel, res, safe) {
         if (w < 16 || w > 1920 || h < 16 || h > 1080 || (w % 2) !== 0 || (h % 2) !== 0)
             die('--res ' + res + ' out of range: width 16..1920, height 16..1080, both even (H.264)');
     }
-    /* The default safe area's edges, scaled from the default size. */
-    var d = SAFE_DEFAULT, dw = RES_DEFAULT.w, dh = RES_DEFAULT.h;
-    var x0 = Math.round(d.x * w / dw), x1 = Math.max(Math.round((d.x + d.w) * w / dw), x0 + 2);
-    var y0 = Math.round(d.y * h / dh), y1 = Math.round((d.y + d.h) * h / dh);
-    var g = { w: w, h: h, mmw: RES_DEFAULT.mmw, mmh: RES_DEFAULT.mmh, safew: x1 - x0, safeh: y1 - y0, safex: x0, safey: y0 };
+    var d = defaultSafe(w, h, mapAlone);
+    var g = { w: w, h: h, mmw: RES_DEFAULT.mmw, mmh: RES_DEFAULT.mmh, safew: d.safew, safeh: d.safeh, safex: d.safex, safey: d.safey };
     if (safe === 'full') {
         g.safew = w; g.safeh = h; g.safex = 0; g.safey = 0;
     } else if (safe !== undefined) {
@@ -856,13 +882,14 @@ function cmdPlan(target, panel, capture, sink, res, safe, kombiDir, outFile) {
     if (panel !== 'high' && panel !== 'mid') die('--panel must be high or mid');
     var cd = coding.readSettled(kombiDir), codingBad = codingRefusal(cd);
     if (codingBad) die('refusing: ' + codingBad);
-    var wantRes = resFor(panel, res, safe);
     var sinkUrl = sinkUrlFor(capture, sink);
     if (sinkUrl !== undefined && Buffer.byteLength(sinkUrl, 'latin1') > locator.SINK_STOCK.length) die('sink URL too long');
     var buf = readTarget(target), c = classify(buf), bad = unrecognised(c);
     if (bad.length) die('refusing: ' + bad.join('; '));
     var why = notPristine(c);
     if (why) die('in memory needs the pristine build on disk: ' + why);
+    /* the default safe area for what the plan asks the phone for */
+    var wantRes = resFor(panel, res, safe, c.showui.state !== 'absent');
     var e = edited(buf, c, buf, panel, sinkUrl, wantRes);
     if (e.wrong) die('refusing: the edited image does not verify (' + e.wrong + ')');
     var p = planText(buf, e.out, c);
@@ -967,8 +994,8 @@ function foreignIn(target, pre) {
 }
 
 /* edited, classify, resFor and sinkUrlFor: the image an earlier release's
- * apply wrote, for the tests' fixtures. */
+ * apply wrote, for the tests' fixtures. defaultSafeKey: patchd's status. */
 module.exports = { trustedBackup: trustedBackup, SHIPPED: SHIPPED, parsePlan: parsePlan, overlay: overlay, againstPlan: againstPlan, planOf: planOf,
-    foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor };
+    foreignIn: foreignIn, edited: edited, classify: classify, resFor: resFor, sinkUrlFor: sinkUrlFor, defaultSafeKey: defaultSafeKey };
 
 if (require.main === module) main();

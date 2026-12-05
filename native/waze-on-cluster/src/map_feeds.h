@@ -74,8 +74,8 @@ public:
     /* The cluster map layer's guide_hold. */
     void set_guide_hold(bool hold);
     /* The turn card over the cluster's map (turn_card.h): the manoeuvre it
-     * shows (kind None: none) and where (top: over the phone's own turn
-     * card; else under the phone's UI), or no card at all while !on. Kept
+     * shows (kind None: none) and where (top: at the top of the map; else
+     * below the phone's position arrow), or no card at all while !on. Kept
      * for a cluster feed made later. */
     void set_turn_card(bool on, bool top);
     void set_maneuver(const Maneuver &m);
