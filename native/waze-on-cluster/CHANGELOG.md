@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+With the map on both the cluster and the HUD, the moving HUD map goes as packed blocks while the upload to the cluster is short, so the cluster map keeps more of its frame rate: at 2500 KB/s about 7 frames a second instead of about 5, with the HUD at its 10. The HUD alone still goes exact.
+
 ## 0.15.0
 
 A turn card shows the next manoeuvre, the arrival time and the time left
