@@ -123,6 +123,7 @@ private:
     GuidedCard card_;
     LocalClock clock_;       /* the car's local time of day (arrival.h) */
     ArrivalShown arrival_;   /* the arrival time and time left (arrival.h) */
+    int64_t arrival_ms_ = 0; /* when the last 0x8005 payload came (steady_ms) */
     ArrivalCheck noted_check_ = ArrivalCheck::None;
     std::string logged_destination_;   /* the 0x8005 payload last logged */
     std::chrono::steady_clock::time_point destination_logged_at_;

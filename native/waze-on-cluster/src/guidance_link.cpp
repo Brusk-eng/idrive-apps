@@ -307,7 +307,7 @@ void GuidanceLink::on_clock(const std::shared_ptr<vsomeip::message> &msg)
             clock_.set(sod, now);
         /* a payload is checked as it comes; one that came before the clock
          * was known, once it is (ArrivalShown) */
-        changed = sod >= 0 && arrival_.clock(clock_.now(now));
+        changed = sod >= 0 && arrival_.clock(clock_.now(arrival_ms_));
         note_check();
     }
     if (first)
@@ -388,7 +388,8 @@ void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
     std::string arrival;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        changed = arrival_.set(d, n, clock_.now(steady_ms()));
+        arrival_ms_ = steady_ms();
+        changed = arrival_.set(d, n, clock_.now(arrival_ms_));
         note_check();
         arrival = arrival_.time();
         const auto since = now - destination_logged_at_;

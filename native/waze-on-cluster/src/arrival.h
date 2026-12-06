@@ -100,18 +100,18 @@ inline std::string time_left(const uint8_t *p, size_t n)
  *
  * (the widths as the head unit's KombiIF SOME/IP proxy deploys them; 255,
  * 15 for weekday, month and status, and 65535 for the year mean invalid).
- * The seconds of the day, or -1 for a payload shorter than that or with a
+ * The seconds of the day, or -1 for a payload of another length or with a
  * field out of range. */
 const size_t kShowTimeDateBytes = 9;
 
 inline int show_time_date(const uint8_t *p, size_t n)
 {
-    if (!p || n < kShowTimeDateBytes)
+    if (!p || n != kShowTimeDateBytes)
         return -1;
-    const unsigned hour = p[0], minute = p[1], second = p[2], day = p[3], month = p[5], status = p[8];
+    const unsigned hour = p[0], minute = p[1], second = p[2], day = p[3], weekday = p[4], month = p[5], status = p[8];
     const unsigned year = (unsigned)p[6] << 8 | p[7];
-    if (hour > 23 || minute > 59 || second > 59 || day < 1 || day > 31 || month < 1 || month > 12 || year == 0xFFFF ||
-        status == 15)
+    if (hour > 23 || minute > 59 || second > 59 || day < 1 || day > 31 || weekday > 7 || month < 1 || month > 12 ||
+        year == 0xFFFF || status == 15)
         return -1;
     return (int)(hour * 3600 + minute * 60 + second);
 }
@@ -127,13 +127,14 @@ public:
         at_ms_ = now_ms;
     }
     void clear() { sod_ = -1; }
-    /* The time of day at now_ms (a CLOCK_MONOTONIC time), -1 while not known. */
+    /* The time of day at now_ms (a CLOCK_MONOTONIC time, before the sample
+     * too), -1 while not known. */
     int now(int64_t now_ms) const
     {
         if (sod_ < 0)
             return -1;
-        const int64_t since = now_ms > at_ms_ ? (now_ms - at_ms_) / 1000 : 0;
-        return (int)((sod_ + since) % 86400);
+        const int64_t d = now_ms - at_ms_, since = d >= 0 ? d / 1000 : -((999 - d) / 1000);
+        return (int)(((sod_ + since) % 86400 + 86400) % 86400);
     }
 
 private:
@@ -201,7 +202,8 @@ inline ArrivalCheck check_arrival(const uint8_t *p, size_t n, int local_now, std
  * Each payload is checked once, against the car's clock as it comes, and
  * its outcome kept until the next: the navigation sends none while the car
  * stands still, and the time left then stays as it was. A payload that came
- * while the car's clock was not known is checked once the clock is. */
+ * while the car's clock was not known is checked once the clock is, against
+ * the clock's time when the payload came. */
 class ArrivalShown {
 public:
     /* A finalDestinationInfo payload, checked against the car's local time
@@ -212,9 +214,9 @@ public:
         payload_.assign(p, p + (n < kArrivalFixedBytes ? n : kArrivalFixedBytes));
         return check(local_now);
     }
-    /* A sample of the car's clock, local_now: the last payload checked if
-     * it came while the clock was not known; true when what the card shows
-     * changed. */
+    /* A sample of the car's clock: the last payload checked if it came
+     * while the clock was not known, against local_now, the car's time of
+     * day when that payload came; true when what the card shows changed. */
     bool clock(int local_now)
     {
         if (check_ != ArrivalCheck::NoClock || local_now < 0)

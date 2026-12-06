@@ -128,12 +128,15 @@ int main()
         const std::vector<uint8_t> clk = {13, 44, 30, 5, 6, 12, 0x07, 0xEA, 0};   /* 13:44:30, Sat 2026-12-05 */
         ok("clock: 13:44:30 as seconds of the day", show_time_date(clk.data(), clk.size()) == NOW);
         ok("clock: one byte short: no sample", show_time_date(clk.data(), clk.size() - 1) == -1 && show_time_date(nullptr, 0) == -1);
+        std::vector<uint8_t> longer = clk;
+        longer.push_back(0);
+        ok("clock: one byte long: no sample", show_time_date(longer.data(), longer.size()) == -1);
         const struct {
             size_t at;
             uint8_t v;
             const char *what;
         } bad_fields[] = {{0, 255, "hour 255"}, {0, 24, "hour 24"}, {1, 60, "minute 60"}, {2, 255, "second 255"},
-                          {3, 0, "day 0"}, {3, 255, "day 255"}, {5, 15, "month 15"}, {5, 0, "month 0"}, {8, 15, "status 15"}};
+                          {3, 0, "day 0"}, {3, 255, "day 255"}, {4, 15, "weekday 15"}, {4, 8, "weekday 8"}, {5, 15, "month 15"}, {5, 0, "month 0"}, {8, 15, "status 15"}};
         for (const auto &b : bad_fields) {
             std::vector<uint8_t> c = clk;
             c[b.at] = b.v;
@@ -147,7 +150,11 @@ int main()
         ok("clock: not known before a sample", lc.now(1000) == -1);
         lc.set(86399, 1000);
         ok("clock: advanced by the monotonic time since, through midnight", lc.now(1000) == 86399 && lc.now(2999) == 0 &&
-                                                                              lc.now(61000) == 59 && lc.now(500) == 86399);
+                                                                              lc.now(61000) == 59);
+        ok("clock: read before its sample, back through midnight", lc.now(500) == 86398 && lc.now(1) == 86398 &&
+                                                                    lc.now(0) == 86398 && lc.now(-1) == 86397);
+        lc.set(10, 1000000);
+        ok("clock: 20 min before its sample", lc.now(1000000 - 1200 * 1000) == 86400 - 1190);
         lc.clear();
         ok("clock: cleared, not known", lc.now(5000) == -1);
     }
@@ -206,6 +213,15 @@ int main()
         ok("shown: a later clock sample does not judge it again", !n.clock(NOW) && n.time().empty());
         ok("shown: a new payload a time zone off: the corrected time with its time left",
            n.set(p.data(), p.size(), NOW + 3600) && n.time() == "15:05" && n.left() == "21 min");
+        /* a payload that came 20 min before the clock was known: judged
+         * against the clock's time when it came, not when the sample came */
+        ArrivalShown late;
+        LocalClock lc;
+        const int64_t came = 5000000;
+        late.set(p.data(), p.size(), lc.now(came));
+        lc.set((NOW + 1200) % 86400, came + 1200 * 1000);
+        ok("shown: a payload 20 min older than the first clock sample: judged as it came",
+           late.clock(lc.now(came)) && late.time() == "14:05" && late.last_check() == ArrivalCheck::Matches);
         ArrivalShown a;
         ok("shown: a payload's time and time left", a.set(p.data(), p.size(), NOW) && a.time() == "14:05" && a.left() == "21 min");
         ok("shown: the same payload again changes nothing", !a.set(p.data(), p.size(), NOW));
