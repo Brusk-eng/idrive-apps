@@ -439,6 +439,14 @@ int main()
         d.set_state(-1);
         d.set_provider(-1);
         ok("the Guidance service gone: not known again, an empty box no card", d.shown(5000).kind == Maneuver::None);
+        GuidedCard e;
+        e.set_provider(1);
+        e.set_box(out, 1000);
+        e.clear_box();
+        ok("the route box's service gone while guiding: the way out not held", e.guiding() == 1 && e.shown(1001).kind == Maneuver::None &&
+                                                                                e.shown(60000).kind == Maneuver::None);
+        e.set_box(right, 70000);
+        ok("its service back: the box's manoeuvre", e.shown(70000) == right);
 
         /* BMW's own navigation: guidanceState, the provider none */
         GuidedCard b;

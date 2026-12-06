@@ -390,7 +390,7 @@ try {
         /^res:\s+PATCHED \(IC_HIGH advertises 1088x480 at 138x61mm, safe 8x368 at 534,72\)$/m.test(r.out), r.out);
     /* The default safe area by advertised size and what the phone is asked
      * for, as patchd compares the status with it. */
-    var dsk = require('../carplay_patch.js').defaultSafeKey;
+    var dsk = require('../safe_area.js').defaultSafeKey;
     ok('defaultSafeKey: 8x368+534+72 for the map alone, 504x368+286+72 for the full cluster page, scaled for another size, none for no size',
         dsk('1088x480', true) === '8x368+534+72' && dsk('1088x480', false) === '504x368+286+72' && dsk('800x360', true) === '6x276+393+54' &&
         dsk('800x360', false) === '371x276+210+54' && dsk('16x16', true) === '2x13+8+2' && dsk(null, true) === null);

@@ -46,6 +46,12 @@ public:
             empty_since_ = now;
         }
     }
+    /* No box at all (its service gone): nothing shown, nothing held. */
+    void clear_box()
+    {
+        box_ = last_ = Maneuver();
+        empty_since_ = -1;
+    }
     /* guidanceState (0xFB1A 0x8002) and guidingProvider (0xFB1A 0x8015)
      * as they come; -1: not known (the Guidance service gone). Once the
      * navigation does not guide (arrived, the route cancelled) the
@@ -61,6 +67,8 @@ public:
         provider_ = provider;
         follow();
     }
+    int state() const { return state_; }
+    int provider() const { return provider_; }
     /* 1 guiding, 0 not, -1 not known */
     int guiding() const
     {

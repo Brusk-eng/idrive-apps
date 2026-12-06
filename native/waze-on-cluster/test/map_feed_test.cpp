@@ -1560,8 +1560,10 @@ static const crs::Layer *card_layer(Rig *r)
 }
 
 /* The turn card (MapFeed::set_card): an image layer over the map at its
- * place in the picture, shown and hidden with the map, gone when cleared;
- * the map's own state as it was throughout. */
+ * place in the picture, which never asks for the slot, holds it or holds
+ * BMW's turn box; no layer while the map is hidden or its video stalled,
+ * so a stalled video releases the slot with the card set; gone when
+ * cleared; the map's own state as it was throughout. */
 static void turn_card()
 {
     const std::vector<uint8_t> f = atlas(21);
@@ -1580,6 +1582,8 @@ static void turn_card()
        c && c->params.visible && c->params.rect.x == kTurnCardX && c->params.rect.y == kTurnCardBottomY &&
            c->params.rect.w == 360 && c->params.rect.h == 56 && c->params.z == 1 && r.st().state == "showing" &&
            r.feed->card_drawn());
+    ok("turn card: it neither asks for nor holds the slot, BMW's turn box or the target over pop-ups",
+       c && !c->params.contend && c->params.guide_hold && c->params.yield);
     crs::FakeGraph *g = r.gpu.graph("map");
     bool pixels = false;
     if (g)
@@ -1614,12 +1618,22 @@ static void turn_card()
        c && c->params.rect.y == kTurnCardTopY && c->params.rect.h == 56 && c->params.visible);
     r.feed->set_stream(true, false, Picture::Blank);
     r.pump(300, &f);
-    c = card_layer(&r);
-    ok("turn card: hidden with the map", c && !c->params.visible && r.st().state == "idle");
+    ok("turn card: no layer while the map is hidden", !card_layer(&r) && !r.feed->card_drawn() && r.st().state == "idle");
     r.feed->set_stream(true, false, Picture::Shown);
     r.pump(1500, &f);
     c = card_layer(&r);
     ok("turn card: shown again with the map", c && c->params.visible && r.st().state == "showing");
+    /* The video stalls (no frame for stall_ms) with the card set: the card
+     * goes, so nothing keeps the slot, which the map releases after its
+     * linger; frames again bring both back. */
+    const int releases = r.port.releases;
+    r.pump(6100);
+    ok("turn card: the video stalled: no card layer, the map idle", !card_layer(&r) && !r.feed->card_drawn() && r.st().state == "idle");
+    r.pump(2000);
+    ok("turn card: the video stalled: the slot released", r.port.releases > releases && r.st().state == "idle");
+    r.pump(2500, &f);
+    c = card_layer(&r);
+    ok("turn card: frames again: the map and its card back", c && c->params.visible && r.st().state == "showing" && r.feed->card_drawn());
     r.feed->set_card(nullptr, 0, 0, 0, 0);
     r.pump(300, &f);
     ok("turn card: cleared, no layer, the map still showing",

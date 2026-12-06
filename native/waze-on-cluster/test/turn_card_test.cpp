@@ -10,8 +10,9 @@
  * one line, the arrival time at its end; the app's example over the
  * navigation's manoeuvre until it ends, on its own once its time is up
  * (card_choice.h); the setting as the configuration says without a saved
- * choice, the app's choice kept across a restart, other values refused or
- * read as off. */
+ * choice over CarPlay's map and off over Android Auto's, the app's choice
+ * kept across a restart and over either map, other values refused or read
+ * as off. */
 #include <unistd.h>
 
 #include <cstdio>
@@ -271,6 +272,13 @@ int main()
     unlink(path.c_str());
     ok("no saved choice: the configuration's top, as shipped", TurnCardSetting("top", path).mode() == TurnCardSetting::Top);
     ok("no saved choice: the configuration's off", TurnCardSetting("off", path).mode() == TurnCardSetting::Off);
+    {
+        TurnCardSetting s("top", path);
+        ok("no saved choice, Android Auto's map (its own turn card): off", s.set_android_auto(true) && s.mode() == TurnCardSetting::Off &&
+                                                                         std::string(s.name()) == "off");
+        ok("no saved choice, CarPlay's map again: the configuration's top", s.set_android_auto(false) && s.mode() == TurnCardSetting::Top);
+        ok("no change of map: nothing changes", !s.set_android_auto(false));
+    }
     ok("the configuration's bottom and top",
        TurnCardSetting("bottom", path).mode() == TurnCardSetting::Bottom &&
            TurnCardSetting("top", path).mode() == TurnCardSetting::Top);
@@ -284,6 +292,10 @@ int main()
     }
     ok("after a restart: still bottom, over the configuration's off",
        TurnCardSetting("off", path).mode() == TurnCardSetting::Bottom);
+    {
+        TurnCardSetting s("top", path);
+        ok("a saved choice over Android Auto's map too", !s.set_android_auto(true) && s.mode() == TurnCardSetting::Bottom);
+    }
     {
         TurnCardSetting s("bottom", path);
         ok("the app's off", s.set("off") && s.mode() == TurnCardSetting::Off);

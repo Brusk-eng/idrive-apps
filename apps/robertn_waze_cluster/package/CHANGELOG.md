@@ -3,8 +3,9 @@
 ## Unreleased
 
 **Turn card** (At the top, the default, Below the arrow or Off) draws the
-next manoeuvre and the arrival time over the cluster map; **Show an
-example** shows one for 10 seconds. With CarPlay, Apple Maps, Google Maps,
+next manoeuvre and the arrival time over the cluster map, over Android
+Auto's only once you choose a place; **Show an example** shows one for 10
+seconds. With CarPlay, Apple Maps, Google Maps,
 Waze and Yandex Maps put the car's arrow in the middle of the cluster map.
 Requires the waze-on-cluster released with it.
 

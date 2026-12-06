@@ -24,23 +24,26 @@
  * box's empty spells (guided_card.h); and the destination's arrival time,
  * its finalDestinationInfo (event 0x8005 in eventgroup 0x0005, arrival.h).
  * The arrival time goes with the navigation's manoeuvre on the card, and is
- * dropped when the navigation stops guiding. The log has that event's
- * length and its first 26 bytes in hex, the ones the card reads, never the
- * rest (the destination's position and more): each change of them, at
- * most one a minute but at once when the arrival time changes, to check
- * their layout against a drive.
+ * dropped when the navigation stops guiding or guidingProvider changes
+ * (CarPlay to Android Auto). The log has that event's length and its first
+ * 26 bytes in hex, the ones the card reads, never the rest (the
+ * destination's position and more): a change of them at most once a
+ * minute, or once every 10 s when the arrival time changes, to check their
+ * layout against a drive.
  *
- * vsomeip is the unit's libvsomeip3.so.3, loaded at start(): the binary
- * does not link it, so it starts on head-unit software without vsomeip 3
- * too.
+ * vsomeip is the unit's libvsomeip3.so.3, loaded at start(), which main
+ * calls once the turn card is first on: the binary does not link it, so it
+ * starts on head-unit software without vsomeip 3 too.
  *
  * vsomeip's thread parses each notification and keeps the box's manoeuvre,
  * the guiding and the arrival time; fd() turns readable when one comes, and
  * take() hands the card's manoeuvre to the main loop, each pass, as the
- * hold's time runs out too. The route box's service gone, the box is empty;
- * the Guidance service's, the guiding and the arrival time are not known.
+ * hold's time runs out too. The route box's service gone, the card shows
+ * and holds nothing; the Guidance service's, the guiding and the arrival
+ * time are not known.
  * The log names event kinds, directions and units the card does not know
- * yet (route_box.h) and the guiding's changes, never a road. */
+ * yet (route_box.h; the first 64 of each), and guidanceState's and
+ * guidingProvider's changes, never a road. */
 #ifndef WOC_GUIDANCE_LINK_H
 #define WOC_GUIDANCE_LINK_H
 

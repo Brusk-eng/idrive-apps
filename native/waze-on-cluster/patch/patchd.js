@@ -106,7 +106,7 @@
  *                    null; safe is null too while it is the default this
  *                    version plans for that size on that build (8x368+534+72
  *                    at 1088x480, 504x368+286+72 on a build without the
- *                    ShowUI URL edit; carplay_patch.js defaultSafeKey), so an
+ *                    ShowUI URL edit; safe_area.js), so an
  *                    app that compares it with another default it knows
  *                    (504x368+286+72, apps up to 0.6.21) does not call this
  *                    version's patch outdated; any other safe area (--safe,
@@ -813,7 +813,7 @@ function editState(text, known) {
      * CarPlay's Patch button writes is still patched; the app offers that
      * button. */
     var safe = safeMatch ? safeMatch[1] + '+' + safeMatch[2] + '+' + safeMatch[3] : null;
-    var safeDefault = !!safe && safe === require('./carplay_patch.js').defaultSafeKey(res, !/^showui:\s+NOT APPLIED/m.test(text));
+    var safeDefault = !!safe && safe === require('./safe_area.js').defaultSafeKey(res, !/^showui:\s+NOT APPLIED/m.test(text));
     var resOk = !variant || variant[1] !== 'HIGH' || !!resMatch;
     if (!known) state = 'unknown';
     else if (variant && selfstart && resOk && (sinkRedirected || sinkOriginal)) {

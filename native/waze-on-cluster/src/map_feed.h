@@ -202,10 +202,12 @@ public:
     /* The layer's guide_hold from now on. */
     void set_guide_hold(bool hold);
     /* The turn card (turn_card.h) drawn over the map from now on: w x h of
-     * RGBA at x, y of the map's picture; rgba null: none. Drawn only while
-     * the map is, on a cluster target of the feed's own where the picture
-     * is shown at its size (not hosted, not scaled, not the HUD). Pixels
-     * that differ from the last card's go as one rectangle. */
+     * RGBA at x, y of the map's picture; rgba null: none. It has a layer
+     * only while the map is shown and its video live (not stalled, before
+     * its first frame or refused), on a cluster target of the feed's own
+     * where the picture is shown at its size (not hosted, not scaled, not
+     * the HUD); that layer never asks for or holds the slot or BMW's turn
+     * box. Pixels that differ from the last card's go as one rectangle. */
     void set_card(const std::vector<uint8_t> *rgba, unsigned w, unsigned h, int x, int y);
     /* The card has a layer (for the tests and the status). */
     bool card_drawn() const { return card_layer_ != 0; }

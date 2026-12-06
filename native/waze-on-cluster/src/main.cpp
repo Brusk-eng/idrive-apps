@@ -358,17 +358,13 @@ int serve(Config cfg)
         log_error("%s", err.c_str());
         return 1;
     }
-    /* After the signal mask: vsomeip's threads leave SIGINT and SIGTERM to
-     * sig_fd. */
+    /* The navigation's manoeuvres, read once the turn card is on (the
+     * loop starts it; after the signal mask: vsomeip's threads leave SIGINT
+     * and SIGTERM to sig_fd), and kept from then on. */
     GuidanceLink guidance;
-    bool guided = false;
-    if (cfg.num("guidance") == 1) {
-        guided = guidance.start(&err);
-        if (!guided)
-            log_warn("guidance: %s; the turn card shows the app's example only", err.c_str());
-    } else {
+    bool guided = false, guidance_tried = cfg.num("guidance") != 1;
+    if (guidance_tried)
         log_info("guidance: off; the turn card shows the app's example only");
-    }
 
     std::vector<uint8_t> frame;
     StatusLog status_log;
@@ -390,9 +386,16 @@ int serve(Config cfg)
     Picture last_picture = Picture::None;
     AltScreen::State alt_state = AltScreen::Unknown;
     int64_t alt_read_ms = 0;
+    bool map_aa = false;   /* the map is Android Auto's, as far as can be told */
     std::vector<pollfd> p;
     p.reserve(8);
     for (;;) {
+        if (!guidance_tried && card.mode() != TurnCardSetting::Off) {
+            guidance_tried = true;
+            guided = guidance.start(&err);
+            if (!guided)
+                log_warn("guidance: %s; the turn card shows the app's example only", err.c_str());
+        }
         p.clear();
         p.push_back(pollfd{sig_fd, POLLIN, 0});
         p.push_back(pollfd{control.listen_fd(), POLLIN, 0});
@@ -446,6 +449,17 @@ int serve(Config cfg)
             alt_read_ms = now;
         }
         const bool live = liveness.live(alt_state, producer.last_frame_ms(), now);
+        /* Whose map it is: Android Auto's while its stream is of the size
+         * src_crop names (aapd_conf.js plans 1280x720) and CarPlay's
+         * alternate screen is not connected; CarPlay's otherwise. Without a
+         * saved choice the card follows it (turn_card_setting.h). */
+        uint32_t seq_w = 0, seq_h = 0;
+        if (producer.sequence(&seq_w, &seq_h))
+            map_aa = alt_state != AltScreen::Connected && vc.src_crop.applies(seq_w, seq_h);
+        if (card.set_android_auto(map_aa)) {
+            log_info("turn card: %s, the map %s's and no choice saved", card.name(), map_aa ? "Android Auto" : "CarPlay");
+            feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
+        }
         const VideoProducer::StreamState st = producer.update_live(live, now);
         producer.set_pictures(feed.wants_frames());
         feed.set_stream(live, st.frozen, st.picture);

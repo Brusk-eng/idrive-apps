@@ -135,7 +135,8 @@ void MapFeeds::send_card()
 {
     if (!cluster_)
         return;
-    if (!card_on_ || maneuver_.kind == Maneuver::None) {
+    /* none to draw, or no map to draw it over: nothing rendered */
+    if (!card_on_ || maneuver_.kind == Maneuver::None || !live_ || frozen_ || picture_ != Picture::Shown) {
         cluster_->set_card(nullptr, 0, 0, 0, 0);
         return;
     }
@@ -259,6 +260,7 @@ void MapFeeds::repeat(uint64_t id, int64_t now_ms)
 
 void MapFeeds::set_stream(bool live, bool frozen, Picture picture)
 {
+    const bool was = live_ && !frozen_ && picture_ == Picture::Shown;
     live_ = live;
     frozen_ = frozen;
     picture_ = picture;
@@ -266,6 +268,8 @@ void MapFeeds::set_stream(bool live, bool frozen, Picture picture)
         cluster_->set_stream(live, frozen, picture);
     if (hud_)
         hud_->set_stream(live, frozen, picture);
+    if (was != (live && !frozen && picture == Picture::Shown))
+        send_card();   /* the card with the map */
 }
 
 FeedStatus MapFeeds::status(const std::string &decode, const std::string &stream) const

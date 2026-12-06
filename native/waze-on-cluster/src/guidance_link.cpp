@@ -39,9 +39,12 @@ const char kAppName[] = "woc-guidance";
 const char kVsomeipLib[] = "libvsomeip3.so.3";
 /* finalDestinationInfo in the log: its length and its fixed part, the
  * bytes the card reads (arrival.h), never what follows (the destination's
- * position and more); a change of that part at most this often unless the
- * arrival time changes */
-const std::chrono::seconds kDestinationLogEvery(60);
+ * position and more); a change of that part at most once a minute, or
+ * once every 10 s when the arrival time changes */
+const std::chrono::seconds kDestinationLogEvery(60), kDestinationLogMin(10);
+/* Route box event kinds and units not known yet, each logged once: at most
+ * this many of each */
+const size_t kMaxLogged = 64;
 
 int64_t steady_ms()
 {
@@ -216,7 +219,7 @@ void GuidanceLink::on_availability(bool up)
         if (up)
             up_since_ = std::chrono::steady_clock::now();
         else
-            card_.set_box(Maneuver(), steady_ms());   /* no box: nothing to hold either */
+            card_.clear_box();   /* no box: nothing to hold either */
     }
     log_info("guidance: the navigation's route box %s", up ? "offered" : "gone");
     wake();
@@ -247,18 +250,23 @@ void GuidanceLink::on_guiding(const std::shared_ptr<vsomeip::message> &msg, bool
     const int v = pl ? u32_payload(pl->get_data(), pl->get_length()) : -1;
     if (v < 0)
         return;
-    int was, now;
+    int was, now, before;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         was = card_.guiding();
+        before = provider ? card_.provider() : card_.state();
         if (provider)
             card_.set_provider(v);
         else
             card_.set_state(v);
         now = card_.guiding();
-        if (now == 0 && was != 0)
-            arrival_.clear();   /* the route's: a new one sends its own */
+        /* the route's, or the other phone's (CarPlay to Android Auto): the
+         * next route sends its own */
+        if ((now == 0 && was != 0) || (provider && before >= 0 && v != before))
+            arrival_.clear();
     }
+    if (v == before)
+        return;
     log_info("guidance: the navigation's %s %d", provider ? "guidingProvider" : "guidanceState", v);
     if (now != was)
         log_info("guidance: the navigation %s", now == 1 ? "guides" : now == 0 ? "does not guide" : "guiding not known");
@@ -280,8 +288,9 @@ void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
     {
         std::lock_guard<std::mutex> lock(mutex_);
         changed = arrival != arrival_;
+        const auto since = now - destination_logged_at_;
         log_it = bytes != logged_destination_ &&
-                 (changed || logged_destination_.empty() || now - destination_logged_at_ >= kDestinationLogEvery);
+                 (logged_destination_.empty() || since >= kDestinationLogEvery || (changed && since >= kDestinationLogMin));
         if (log_it) {
             logged_destination_ = bytes;
             destination_logged_at_ = now;
@@ -311,9 +320,11 @@ void GuidanceLink::on_message(const std::shared_ptr<vsomeip::message> &msg)
         if (!events.empty()) {
             const RouteBoxEvent &e = events.front();
             const uint32_t key = (e.kind & 0xFFFF) << 16 | (e.direction & 0xFFFF);
-            if (!event_known(e.kind, e.direction) && !logged_events_.count(key))
+            if (!event_known(e.kind, e.direction) && !logged_events_.count(key) &&
+                logged_events_.size() + new_events_.size() < kMaxLogged)
                 new_events_.insert(key);
-            if (e.kind != kRouteBoxEmpty && !unit_known(e.unit) && !logged_units_.count(e.unit))
+            if (e.kind != kRouteBoxEmpty && !unit_known(e.unit) && !logged_units_.count(e.unit) &&
+                logged_units_.size() + new_units_.size() < kMaxLogged)
                 new_units_.insert(e.unit);
         }
         /* the list mid-rebuild: the box keeps what it had */

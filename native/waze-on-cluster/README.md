@@ -183,8 +183,12 @@ navigation has it (Guidance's finalDestinationInfo, event 0x8005,
 `src/arrival.h`); the card shows none while it is not known or does not
 read as a time, and the log has that event's length and the 26 bytes the
 card reads, in hex (not the destination's position after them). The tool
-loads the unit's libvsomeip3 at run time, so it starts on head-unit
-software without vsomeip 3 too. While the app sends a
+loads the unit's libvsomeip3 at run time, once the card is on, so it starts
+on head-unit software without vsomeip 3 too. Without a saved choice the
+card is at the top over CarPlay's map and off over Android Auto's, which
+draws a turn card of its own: Android Auto's map is a stream of the size
+`src_crop` names (1280x720) while CarPlay's alternate screen is not
+connected. While the app sends a
 manoeuvre (its **Show an example**), the card shows the app's until the
 app sends `none`, or for 12 s at most (`src/card_choice.h`): the app's own
 end does not come while its page is in the background.

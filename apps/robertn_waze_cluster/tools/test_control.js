@@ -1341,6 +1341,17 @@ test('CarPlay Wi-Fi: the band patchd knows, the line to turn the iPhone\'s Wi-Fi
     c.close();
 });
 
+test('the turn card example: its end timer cleared when the page closes', async (render, patch) => {
+    const c = control();
+    c.open();
+    await until('the card at the top', () => c.canShowTurnCardExample());
+    c.showTurnCardExample();
+    await until('the example sent', () => (render.maneuvers || []).length === 1);
+    assert(c._turnCardExample, 'its end timed');
+    c.close();
+    assert.strictEqual(c._turnCardExample, null, 'its end timer cleared');
+});
+
 test('CarPlay Wi-Fi from a patchd before it: none', async (render, patch) => {
     const c = control();
     c.open();

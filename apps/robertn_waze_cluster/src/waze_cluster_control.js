@@ -532,6 +532,8 @@ class WazeClusterControl extends EventEmitter {
     /* Close both; the tools keep running. */
     close() {
         clearTimeout(this._askedPosTimer);
+        clearTimeout(this._turnCardExample);
+        this._turnCardExample = null;
         this._askedPos = null;
         this._stored = null;
         this._isOpen = false;
