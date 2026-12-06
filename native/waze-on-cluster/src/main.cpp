@@ -449,13 +449,18 @@ int serve(Config cfg)
             alt_read_ms = now;
         }
         const bool live = liveness.live(alt_state, producer.last_frame_ms(), now);
-        /* Whose map it is: Android Auto's while its stream is of the size
-         * src_crop names (aapd_conf.js plans 1280x720) and CarPlay's
-         * alternate screen is not connected; CarPlay's otherwise. Without a
-         * saved choice the card follows it (turn_card_setting.h). */
+        /* Whose map it is: the phone whose guidance the navigation shows
+         * (guidingProvider: 1 CarPlay, 2 Android Auto); while none or not
+         * known, Android Auto's while its stream is the 1280x720 that
+         * aapd_conf.js plans and CarPlay's alternate screen is not
+         * connected, CarPlay's otherwise. Without a saved choice the card
+         * follows it (turn_card_setting.h). */
+        const int provider = guided ? guidance.provider() : -1;
         uint32_t seq_w = 0, seq_h = 0;
-        if (producer.sequence(&seq_w, &seq_h))
-            map_aa = alt_state != AltScreen::Connected && vc.src_crop.applies(seq_w, seq_h);
+        if (provider > 0)
+            map_aa = provider == 2;
+        else if (producer.sequence(&seq_w, &seq_h))
+            map_aa = alt_state != AltScreen::Connected && seq_w == 1280 && seq_h == 720;
         if (card.set_android_auto(map_aa)) {
             log_info("turn card: %s, the map %s's and no choice saved", card.name(), map_aa ? "Android Auto" : "CarPlay");
             feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);

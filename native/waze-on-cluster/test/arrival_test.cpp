@@ -8,7 +8,13 @@
  * changes nothing. The time left in minutes, then hours and minutes, none
  * for 0 s, more than a few days or no arrival time. What the card shows
  * kept at a route's start, before or after the payload, and dropped when
- * guidance passes between CarPlay and Android Auto, either way, or stops. */
+ * guidance passes between CarPlay and Android Auto, either way, or stops.
+ * The car's clock from statusShowTimeDate, none for a field out of range,
+ * advanced through midnight. The check against it plus the time left: the
+ * payload's time within 2 min, the car's clock plus the time left off by a
+ * time zone's quarter hours (whole minutes, as NavController rounds),
+ * nothing for any other difference, no clock, no time left or the no-route
+ * default, through midnight too; the time left only with a time. */
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -52,6 +58,9 @@ std::vector<uint8_t> travel(std::vector<uint8_t> p, uint32_t s)
 }
 
 std::string left(const std::vector<uint8_t> &p) { return time_left(p.data(), p.size()); }
+
+/* the car's time of day that agrees with payload(14, 5, 30): 14:05:30 less 1260 s */
+const int NOW = 13 * 3600 + 44 * 60 + 30;
 
 }  // namespace
 
@@ -111,22 +120,97 @@ int main()
     ok("time left: none without an arrival time to show", left(payload(14, 5, 0, 1)).empty() &&
                                                             time_left(p.data(), p.size() - 1).empty());
 
+    /* the car's clock: KombiIF statusShowTimeDate */
+    {
+        const std::vector<uint8_t> clk = {13, 44, 30, 5, 6, 12, 0x07, 0xEA, 0};   /* 13:44:30, Sat 2026-12-05 */
+        ok("clock: 13:44:30 as seconds of the day", show_time_date(clk.data(), clk.size()) == NOW);
+        ok("clock: one byte short: no sample", show_time_date(clk.data(), clk.size() - 1) == -1 && show_time_date(nullptr, 0) == -1);
+        const struct {
+            size_t at;
+            uint8_t v;
+            const char *what;
+        } bad_fields[] = {{0, 255, "hour 255"}, {0, 24, "hour 24"}, {1, 60, "minute 60"}, {2, 255, "second 255"},
+                          {3, 0, "day 0"}, {3, 255, "day 255"}, {5, 15, "month 15"}, {5, 0, "month 0"}, {8, 15, "status 15"}};
+        for (const auto &b : bad_fields) {
+            std::vector<uint8_t> c = clk;
+            c[b.at] = b.v;
+            ok((std::string("clock: ") + b.what + ": no sample").c_str(), show_time_date(c.data(), c.size()) == -1);
+        }
+        std::vector<uint8_t> c = clk;
+        c[6] = 0xFF;
+        c[7] = 0xFF;
+        ok("clock: year 65535: no sample", show_time_date(c.data(), c.size()) == -1);
+        LocalClock lc;
+        ok("clock: not known before a sample", lc.now(1000) == -1);
+        lc.set(86399, 1000);
+        ok("clock: advanced by the monotonic time since, through midnight", lc.now(1000) == 86399 && lc.now(2999) == 0 &&
+                                                                              lc.now(61000) == 59 && lc.now(500) == 86399);
+        lc.clear();
+        ok("clock: cleared, not known", lc.now(5000) == -1);
+    }
+
+    /* the arrival time checked against the car's clock plus the time left */
+    {
+        std::string t;
+        int d = 0;
+        ok("check: agrees (14:05:30 = 13:44:30 + 21 min): the payload's time",
+           check_arrival(p.data(), p.size(), NOW, &t, &d) == ArrivalCheck::Matches && t == "14:05" && d == 0);
+        ok("check: 2 min off still agrees", check_arrival(p.data(), p.size(), NOW + 120, &t, &d) == ArrivalCheck::Matches &&
+                                                 t == "14:05" && d == -120);
+        ok("check: 2 min 1 s off: none", check_arrival(p.data(), p.size(), NOW + 121, &t, &d) == ArrivalCheck::Mismatch &&
+                                              t.empty() && d == -121);
+        /* the car at 14:44:30 (UTC+1) and the phone's time in UTC: an hour off */
+        ok("check: an hour off (a time zone): the car's clock plus the whole minutes left",
+           check_arrival(p.data(), p.size(), NOW + 3600, &t, &d) == ArrivalCheck::Corrected && t == "15:05" && d == -3600);
+        ok("check: 5 h 30 min off, 1 min more (a half-hour zone, its slack): corrected",
+           check_arrival(p.data(), p.size(), NOW - 5 * 3600 - 30 * 60 + 60, &t, &d) == ArrivalCheck::Corrected &&
+               t == "08:36" && d == 5 * 3600 + 30 * 60 - 60);
+        ok("check: 7 min off, no quarter hours: none", check_arrival(p.data(), p.size(), NOW + 420, &t, &d) == ArrivalCheck::Mismatch &&
+                                                          t.empty());
+        ok("check: 37 min off (between quarters): none", check_arrival(p.data(), p.size(), NOW + 37 * 60, &t, &d) == ArrivalCheck::Mismatch &&
+                                                            t.empty());
+        ok("check: the car's clock not known: none", check_arrival(p.data(), p.size(), -1, &t, &d) == ArrivalCheck::NoClock && t.empty());
+        ok("check: no time left (travelTime 0): none", check_arrival(travel(p, 0).data(), p.size(), NOW, &t, &d) == ArrivalCheck::None &&
+                                                          t.empty());
+        const std::vector<uint8_t> nr = {0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0,
+                                         1, 0, 0, 0, 0, 1, 0, 0, 0};
+        ok("check: the no-route default: none", check_arrival(nr.data(), nr.size(), NOW, &t, &d) == ArrivalCheck::None && t.empty());
+        /* past midnight: the car at 23:50:00, 20 min left, the phone's time 00:10 */
+        const std::vector<uint8_t> late = travel(payload(0, 10, 0), 1200);
+        ok("check: through midnight: agrees", check_arrival(late.data(), late.size(), 23 * 3600 + 50 * 60, &t, &d) == ArrivalCheck::Matches &&
+                                                   t == "00:10" && d == 0);
+        ok("check: through midnight an hour off: the car's clock plus the time left, past midnight",
+           check_arrival(late.data(), late.size(), 23 * 3600 + 50 * 60 - 3600, &t, &d) == ArrivalCheck::Corrected && t == "23:10" &&
+               d == 3600);
+        ok("check: NavController's rounding: the car's minute plus whole minutes left",
+           check_arrival(travel(p, 1290).data(), p.size(), NOW + 3600 + 59, &t, &d) == ArrivalCheck::Corrected && t == "15:06");
+    }
+
     /* what the card shows across the navigation's changes */
     {
+        ArrivalShown n;
+        ok("shown: no clock: neither the time nor the time left", n.set(p.data(), p.size(), -1) == false && n.time().empty() &&
+                                                                    n.left().empty() && n.last_check() == ArrivalCheck::NoClock);
+        ok("shown: the clock comes: the payload checked again, the time and the time left", n.check(NOW) && n.time() == "14:05" &&
+                                                                                                n.left() == "21 min");
+        ok("shown: off by 7 min: neither", n.check(NOW + 420) && n.time().empty() && n.left().empty() &&
+                                              n.last_check() == ArrivalCheck::Mismatch);
+        ok("shown: a time zone off: the corrected time with its time left", n.check(NOW + 3600) && n.time() == "15:05" &&
+                                                                               n.left() == "21 min");
         ArrivalShown a;
-        ok("shown: a payload's time and time left", a.set(p.data(), p.size()) && a.time() == "14:05" && a.left() == "21 min");
-        ok("shown: the same payload again changes nothing", !a.set(p.data(), p.size()));
+        ok("shown: a payload's time and time left", a.set(p.data(), p.size(), NOW) && a.time() == "14:05" && a.left() == "21 min");
+        ok("shown: the same payload again changes nothing", !a.set(p.data(), p.size(), NOW));
         a.provider(0, 1);
         ok("shown: kept when a route starts after it came (provider 0 to CarPlay)", a.time() == "14:05" && a.left() == "21 min");
         a.provider(1, 2);
         ok("shown: dropped when guidance passes from CarPlay to Android Auto", a.time().empty() && a.left().empty());
-        a.set(p.data(), p.size());
+        a.set(p.data(), p.size(), NOW);
         a.provider(2, 1);
         ok("shown: dropped when it passes from Android Auto to CarPlay", a.time().empty());
         ArrivalShown b;
         b.provider(-1, 0);
         b.provider(0, 2);
-        b.set(p.data(), p.size());
+        b.set(p.data(), p.size(), NOW);
         ok("shown: a route's start before the payload (not known, 0, then Android Auto): the payload's time",
            b.time() == "14:05");
         b.provider(2, 2);
@@ -136,8 +220,8 @@ int main()
         b.guiding(1, 0);
         ok("shown: dropped when the navigation stops guiding", b.time().empty() && b.left().empty());
         std::vector<uint8_t> bad = payload(14, 5, 0, 1);
-        b.set(p.data(), p.size());
-        ok("shown: an invalid time drops both", b.set(bad.data(), bad.size()) && b.time().empty() && b.left().empty());
+        b.set(p.data(), p.size(), NOW);
+        ok("shown: an invalid time drops both", b.set(bad.data(), bad.size(), NOW) && b.time().empty() && b.left().empty());
     }
 
     std::printf("%s\n", failures ? "FAILED" : "all ok");

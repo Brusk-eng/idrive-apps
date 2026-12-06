@@ -9,7 +9,10 @@ distance and the road. It is at the top of the map unless the app's Turn
 card says Below the arrow or Off; until a place is chosen there, Android
 Auto's map, which draws its own turn card, gets none. The card never keeps
 the cluster's map slot by itself: it shows only while the map's video does.
-Its font's licence (Apache-2.0) is installed with the tool.
+The arrival time shows only where it agrees with the car's clock plus the
+time left, or as that sum where the phone's is a time zone off; otherwise
+the card has none. Its font's licence (Apache-2.0) is installed with the
+tool.
 
 Apple Maps, Google Maps, Waze and Yandex Maps put the car's arrow in the
 middle of the cluster map: CarPlay's patch gives the phone a narrow safe

@@ -35,6 +35,11 @@ const struct {
     {0x8005, 0x0005, "finalDestinationInfo"},   /* arrival.h */
 };
 const vsomeip::event_t kGuidanceState = 0x8002, kGuidingProvider = 0x8015, kDestination = 0x8005;
+const vsomeip::service_t kKombi = 0xB51B;   /* KombiIF */
+const vsomeip::instance_t kKombiInstance = 0x0001;
+const vsomeip::major_version_t kKombiMajor = 1;
+const vsomeip::event_t kShowTimeDate = 0x801E;   /* statusShowTimeDate: the car's clock (arrival.h) */
+const vsomeip::eventgroup_t kKombiGroup = 0x0001;   /* every KombiIF field */
 const char kAppName[] = "woc-guidance";
 const char kVsomeipLib[] = "libvsomeip3.so.3";
 /* finalDestinationInfo in the log: its length and its fixed part, the
@@ -171,8 +176,24 @@ bool GuidanceLink::start(std::string *err)
             },
             true);
     }
+    app_->register_availability_handler(
+        kKombi, kKombiInstance, [this](vsomeip::service_t, vsomeip::instance_t, bool up) { on_kombi_availability(up); },
+        vsomeip::ANY_MAJOR, vsomeip::ANY_MINOR);
+    app_->register_message_handler(kKombi, kKombiInstance, kShowTimeDate,
+                                   [this](const std::shared_ptr<vsomeip::message> &m) { on_clock(m); });
+    app_->register_subscription_status_handler(
+        kKombi, kKombiInstance, kKombiGroup, kShowTimeDate,
+        [](const vsomeip::service_t, const vsomeip::instance_t, const vsomeip::eventgroup_t, const vsomeip::event_t,
+           const uint16_t code) {
+            if (code == 0)
+                log_info("guidance: the car's clock (KombiIF statusShowTimeDate) subscribed");
+            else
+                log_warn("guidance: the car's clock: subscription refused (%u): no arrival time", (unsigned)code);
+        },
+        true);
     app_->request_service(kService, kInstance, kMajor, vsomeip::ANY_MINOR);
     app_->request_service(kGuidance, kInstance, kGuidanceMajor, vsomeip::ANY_MINOR);
+    app_->request_service(kKombi, kKombiInstance, kKombiMajor, vsomeip::ANY_MINOR);
     std::shared_ptr<vsomeip::application> app = app_;
     thread_ = std::thread([app] { app->start(); });
     log_info("guidance: vsomeip application %s, waiting for the navigation's route box (0x%04x.0x%04x)", kAppName,
@@ -184,11 +205,16 @@ void GuidanceLink::stop()
 {
     if (!app_)
         return;
-    bool subscribed, guide_subscribed;
+    bool subscribed, guide_subscribed, kombi_subscribed;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         subscribed = subscribed_;
         guide_subscribed = guide_subscribed_;
+        kombi_subscribed = kombi_subscribed_;
+    }
+    if (kombi_subscribed) {
+        app_->unsubscribe(kKombi, kKombiInstance, kKombiGroup);
+        app_->release_event(kKombi, kKombiInstance, kShowTimeDate);
     }
     if (subscribed) {
         app_->unsubscribe(kService, kInstance, kGroup);
@@ -202,6 +228,7 @@ void GuidanceLink::stop()
     }
     app_->release_service(kService, kInstance);
     app_->release_service(kGuidance, kInstance);
+    app_->release_service(kKombi, kKombiInstance);
     app_->clear_all_handler();
     app_->stop();
     if (thread_.joinable())
@@ -237,11 +264,88 @@ void GuidanceLink::on_guide_availability(bool up)
         } else {
             card_.set_state(-1);
             card_.set_provider(-1);
+            provider_.store(-1);
             arrival_.clear();
         }
     }
     log_info("guidance: the navigation's Guidance service %s", up ? "offered" : "gone");
     wake();
+}
+
+void GuidanceLink::on_kombi_availability(bool up)
+{
+    bool changed = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (up == kombi_up_)
+            return;
+        kombi_up_ = up;
+        if (up) {
+            kombi_up_since_ = std::chrono::steady_clock::now();
+        } else {
+            clock_.clear();   /* not known: no arrival time */
+            changed = arrival_.check(-1);
+            note_check();
+        }
+    }
+    log_info("guidance: KombiIF (the car's clock) %s", up ? "offered" : "gone");
+    if (changed)
+        wake();
+}
+
+void GuidanceLink::on_clock(const std::shared_ptr<vsomeip::message> &msg)
+{
+    const std::shared_ptr<vsomeip::payload> pl = msg ? msg->get_payload() : nullptr;
+    if (!pl)
+        return;
+    const vsomeip::byte_t *d = pl->get_data();
+    const size_t n = pl->get_length();
+    const int sod = show_time_date(d, n);
+    bool first, changed;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        first = !clock_logged_;
+        clock_logged_ = true;
+        const int64_t now = steady_ms();
+        if (sod < 0)
+            clock_.clear();   /* out of range: no sample */
+        else
+            clock_.set(sod, now);
+        changed = arrival_.check(clock_.now(now));
+        note_check();
+    }
+    if (first)
+        log_info("guidance: the car's clock (statusShowTimeDate), %zu bytes: %s (%s)", n,
+                 hex(d, n < 16 ? n : 16).c_str(), sod < 0 ? "not a time" : "read");
+    if (changed)
+        wake();
+}
+
+void GuidanceLink::note_check()
+{
+    const ArrivalCheck c = arrival_.last_check();
+    if (c == noted_check_)
+        return;
+    noted_check_ = c;
+    switch (c) {
+    case ArrivalCheck::Matches:
+        log_info("guidance: the arrival time agrees with the car's clock and the time left (%+d s)", arrival_.diff_s());
+        break;
+    case ArrivalCheck::Corrected:
+        log_info("guidance: the arrival time is %+d s off the car's clock and the time left, a time zone's: the card "
+                 "shows the car's clock plus the time left",
+                 arrival_.diff_s());
+        break;
+    case ArrivalCheck::Mismatch:
+        log_info("guidance: the arrival time is %+d s off the car's clock and the time left: none shown",
+                 arrival_.diff_s());
+        break;
+    case ArrivalCheck::NoClock:
+        log_info("guidance: the car's clock not known: no arrival time shown");
+        break;
+    case ArrivalCheck::None:
+        break;
+    }
 }
 
 void GuidanceLink::on_guiding(const std::shared_ptr<vsomeip::message> &msg, bool provider)
@@ -261,8 +365,10 @@ void GuidanceLink::on_guiding(const std::shared_ptr<vsomeip::message> &msg, bool
             card_.set_state(v);
         now = card_.guiding();
         arrival_.guiding(was, now);
-        if (provider)
+        if (provider) {
             arrival_.provider(before, v);
+            provider_.store(v);
+        }
     }
     if (v == before)
         return;
@@ -286,7 +392,8 @@ void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
     std::string arrival;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        changed = arrival_.set(d, n);
+        changed = arrival_.set(d, n, clock_.now(steady_ms()));
+        note_check();
         arrival = arrival_.time();
         const auto since = now - destination_logged_at_;
         log_it = bytes != logged_destination_ &&
@@ -340,7 +447,7 @@ bool GuidanceLink::take(Maneuver *m)
     char buf[64];
     while (read(wake_[0], buf, sizeof buf) > 0) {
     }
-    bool subscribe = false, guide_subscribe = false, changed = false, first = false;
+    bool subscribe = false, guide_subscribe = false, kombi_subscribe = false, changed = false, first = false;
     std::set<uint32_t> events, units;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -352,6 +459,10 @@ bool GuidanceLink::take(Maneuver *m)
         if (guide_up_ && !guide_subscribed_ && now - guide_up_since_ >= std::chrono::milliseconds(kSettleMs)) {
             guide_subscribed_ = true;
             guide_subscribe = true;
+        }
+        if (kombi_up_ && !kombi_subscribed_ && now - kombi_up_since_ >= std::chrono::milliseconds(kSettleMs)) {
+            kombi_subscribed_ = true;
+            kombi_subscribe = true;
         }
         if (notifications_ && !first_logged_) {
             first_logged_ = true;
@@ -390,6 +501,12 @@ bool GuidanceLink::take(Maneuver *m)
         log_info("guidance: asking for whether the navigation guides and its arrival time, its Guidance service "
                  "offered %lld s ago",
                  (long long)(kSettleMs / 1000));
+    }
+    if (kombi_subscribe) {
+        app_->request_event(kKombi, kKombiInstance, kShowTimeDate, std::set<vsomeip::eventgroup_t>{kKombiGroup},
+                            vsomeip::event_type_e::ET_UNKNOWN, vsomeip::reliability_type_e::RT_UNKNOWN);
+        app_->subscribe(kKombi, kKombiInstance, kKombiGroup, kKombiMajor);
+        log_info("guidance: asking for the car's clock, KombiIF offered %lld s ago", (long long)(kSettleMs / 1000));
     }
     if (first)
         log_info("guidance: the first route box for the cluster came");

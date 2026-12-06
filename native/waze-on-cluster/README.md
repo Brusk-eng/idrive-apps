@@ -181,16 +181,21 @@ Auto's), and while it does the card keeps an instruction with no distance
 left (`12 min`, `1 h 05`) in a segment of its own after a thin divider at
 the card's right end (on the compact card the time left only where the
 road still fits), is the destination's as the navigation has it
-(Guidance's finalDestinationInfo, event 0x8005, `src/arrival.h`); the card
-has no segment while it is not known or does not read as a time, and the
-log has that event's length and the 26 bytes the
-card reads, in hex (not the destination's position after them). The tool
-loads the unit's libvsomeip3 at run time, once the card is on, so it starts
-on head-unit software without vsomeip 3 too. Without a saved choice the
-card is at the top over CarPlay's map and off over Android Auto's, which
-draws a turn card of its own: Android Auto's map is a stream of the size
-`src_crop` names (1280x720) while CarPlay's alternate screen is not
-connected. While the app sends a
+(Guidance's finalDestinationInfo, event 0x8005, `src/arrival.h`). Nothing
+in it says whether its hour is the car's (CarPlay's is UTC until the phone
+sends its time zone), so the card checks it against the car's own clock
+(KombiIF's statusShowTimeDate) plus the time left: within 2 min, it shows
+it; off by a time zone's whole quarter hours, it shows the car's clock plus
+the time left; otherwise, or while the car's clock is not known, no
+segment. The log has the event's length and the 26 bytes the card reads, in
+hex (not the destination's position after them), and each change of the
+check's outcome. The tool loads the unit's libvsomeip3 at run time, once
+the card is on, so it starts on head-unit software without vsomeip 3 too.
+Without a saved choice the card is at the top over CarPlay's map and off
+over Android Auto's, which draws a turn card of its own: the map is the
+phone's whose guidance the navigation shows (guidingProvider), or while
+none does, Android Auto's while its stream is 1280x720 and CarPlay's
+alternate screen is not connected. While the app sends a
 manoeuvre (its **Show an example**), the card shows the app's until the
 app sends `none`, or for 12 s at most (`src/card_choice.h`): the app's own
 end does not come while its page is in the background.
