@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.0
+
 **Turn card** (At the top, the default, Below the arrow or Off) draws the
 next manoeuvre, the arrival time and the time left over the cluster map,
 over Android Auto's only once you choose a place; **Show an example** shows

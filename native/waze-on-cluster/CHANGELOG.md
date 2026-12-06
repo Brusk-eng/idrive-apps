@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.0
+
 A turn card shows the next manoeuvre, the arrival time and the time left
 over the cluster map while the BMW navigation guides, CarPlay's guidance
 included: a turn, a fork, a roundabout's exit or the destination, with the
