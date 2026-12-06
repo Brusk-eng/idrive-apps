@@ -21,15 +21,15 @@
  * whether the navigation guides, its guidanceState (event 0x8002 in
  * eventgroup 0x0002) and guidingProvider (event 0x8015 in eventgroup
  * 0x0015), each a u32, with which the card holds its manoeuvre through the
- * box's empty spells (guided_card.h); and the destination's arrival time,
- * its finalDestinationInfo (event 0x8005 in eventgroup 0x0005, arrival.h).
- * The arrival time goes with the navigation's manoeuvre on the card, and is
- * dropped when the navigation stops guiding or guidingProvider changes
- * (CarPlay to Android Auto). The log has that event's length and its first
- * 26 bytes in hex, the ones the card reads, never the rest (the
+ * box's empty spells (guided_card.h); and the destination's arrival time
+ * and the time left, its finalDestinationInfo (event 0x8005 in eventgroup
+ * 0x0005, arrival.h). They go with the navigation's manoeuvre on the card,
+ * dropped when the navigation stops guiding or guidance passes from one
+ * phone to another (ArrivalShown). The log has that event's length and its
+ * first 26 bytes in hex, the ones the card reads, never the rest (the
  * destination's position and more): a change of them at most once a
- * minute, or once every 10 s when the arrival time changes, to check their
- * layout against a drive.
+ * minute, or once every 10 s when what the card shows changes, to check
+ * their layout against a drive.
  *
  * vsomeip is the unit's libvsomeip3.so.3, loaded at start(), which main
  * calls once the turn card is first on: the binary does not link it, so it
@@ -56,6 +56,7 @@
 #include <string>
 #include <thread>
 
+#include "arrival.h"
 #include "guided_card.h"
 #include "turn_card.h"
 
@@ -103,7 +104,7 @@ private:
     std::chrono::steady_clock::time_point guide_up_since_;
     bool guide_subscribed_ = false;
     GuidedCard card_;
-    std::string arrival_;   /* the arrival time, "HH:MM"; "" none */
+    ArrivalShown arrival_;   /* the arrival time and time left (arrival.h) */
     std::string logged_destination_;   /* the 0x8005 payload last logged */
     std::chrono::steady_clock::time_point destination_logged_at_;
     Maneuver published_;   /* the card's manoeuvre take() last handed over */

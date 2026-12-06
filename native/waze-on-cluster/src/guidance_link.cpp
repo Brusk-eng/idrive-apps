@@ -40,7 +40,7 @@ const char kVsomeipLib[] = "libvsomeip3.so.3";
 /* finalDestinationInfo in the log: its length and its fixed part, the
  * bytes the card reads (arrival.h), never what follows (the destination's
  * position and more); a change of that part at most once a minute, or
- * once every 10 s when the arrival time changes */
+ * once every 10 s when what the card shows of it changes */
 const std::chrono::seconds kDestinationLogEvery(60), kDestinationLogMin(10);
 /* Route box event kinds and units not known yet, each logged once: at most
  * this many of each */
@@ -260,10 +260,9 @@ void GuidanceLink::on_guiding(const std::shared_ptr<vsomeip::message> &msg, bool
         else
             card_.set_state(v);
         now = card_.guiding();
-        /* the route's, or the other phone's (CarPlay to Android Auto): the
-         * next route sends its own */
-        if ((now == 0 && was != 0) || (provider && before >= 0 && v != before))
-            arrival_.clear();
+        arrival_.guiding(was, now);
+        if (provider)
+            arrival_.provider(before, v);
     }
     if (v == before)
         return;
@@ -280,14 +279,15 @@ void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
         return;
     const vsomeip::byte_t *d = pl->get_data();
     const size_t n = pl->get_length();
-    const std::string arrival = arrival_time(d, n);
     const size_t fixed = n < kArrivalFixedBytes ? n : kArrivalFixedBytes;
     const std::string bytes(reinterpret_cast<const char *>(d), fixed);
     const auto now = std::chrono::steady_clock::now();
     bool log_it, changed;
+    std::string arrival;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        changed = arrival != arrival_;
+        changed = arrival_.set(d, n);
+        arrival = arrival_.time();
         const auto since = now - destination_logged_at_;
         log_it = bytes != logged_destination_ &&
                  (logged_destination_.empty() || since >= kDestinationLogEvery || (changed && since >= kDestinationLogMin));
@@ -295,7 +295,6 @@ void GuidanceLink::on_destination(const std::shared_ptr<vsomeip::message> &msg)
             logged_destination_ = bytes;
             destination_logged_at_ = now;
         }
-        arrival_ = arrival;
     }
     if (log_it)
         log_info("guidance: finalDestinationInfo, %zu bytes, the first %zu: %s (arrival %s)", n, fixed, hex(d, fixed).c_str(),
@@ -364,8 +363,10 @@ bool GuidanceLink::take(Maneuver *m)
         logged_units_.insert(units.begin(), units.end());
         /* each pass, as a hold's time runs out too (guided_card.h) */
         Maneuver shown = card_.shown(steady_ms());
-        if (shown.kind != Maneuver::None && card_.guiding() != 0)
-            shown.arrival = arrival_;
+        if (shown.kind != Maneuver::None && card_.guiding() != 0) {
+            shown.arrival = arrival_.time();
+            shown.remaining = arrival_.left();
+        }
         if (shown != published_) {
             published_ = shown;
             *m = shown;

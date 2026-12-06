@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-A turn card shows the next manoeuvre and the arrival time over the cluster
-map while the BMW navigation guides, CarPlay's guidance included: a turn, a
-fork, a roundabout's exit or the destination, with the distance and the
-road. It is at the top of the map unless the app's Turn card says Below the
+A turn card shows the next manoeuvre, the arrival time and the time left
+over the cluster map while the BMW navigation guides, CarPlay's guidance
+included: a turn, a fork, a roundabout's exit or the destination, with the
+distance and the road. It is at the top of the map unless the app's Turn card says Below the
 arrow or Off; until a place is chosen there, Android Auto's map, which
 draws its own turn card, gets none. The card never keeps the cluster's map
 slot by itself: it shows only while the map's video does. Its font's

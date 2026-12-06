@@ -143,8 +143,8 @@ take `fresh_ms`, only a map its host hides counts as not seen.
 the cluster is hidden (cluster-render README, "Guide hold"). The app's
 **Hide BMW's turn box** checkbox turns that off and on at once.
 
-**Turn card.** The next manoeuvre (an arrow, the distance and the road)
-and the arrival time as an image layer over the cluster map
+**Turn card.** The next manoeuvre (an arrow, the distance and the road),
+the arrival time and the time left as an image layer over the cluster map
 (`src/turn_card.h`): at the top of the map, on two lines (the default);
 below the phone's position arrow and the street name it writes there,
 compact (all on one line); or none. It shows and hides with the map, on
@@ -177,11 +177,13 @@ whether it guides (Guidance 0xFB1A: guidanceState, event 0x8002, for BMW's
 own route, and guidingProvider, event 0x8015, for CarPlay's or Android
 Auto's), and while it does the card keeps an instruction with no distance
 (the way out) through those spells and one with a distance for 2.5 s
-(`src/guided_card.h`). The arrival time, `HH:MM` after a small chequered
-flag at the end of the card's first line, is the destination's as the
-navigation has it (Guidance's finalDestinationInfo, event 0x8005,
-`src/arrival.h`); the card shows none while it is not known or does not
-read as a time, and the log has that event's length and the 26 bytes the
+(`src/guided_card.h`). The arrival time, `HH:MM` in bold, over the time
+left (`12 min`, `1 h 05`) in a segment of its own after a thin divider at
+the card's right end (on the compact card the time left only where the
+road still fits), is the destination's as the navigation has it
+(Guidance's finalDestinationInfo, event 0x8005, `src/arrival.h`); the card
+has no segment while it is not known or does not read as a time, and the
+log has that event's length and the 26 bytes the
 card reads, in hex (not the destination's position after them). The tool
 loads the unit's libvsomeip3 at run time, once the card is on, so it starts
 on head-unit software without vsomeip 3 too. Without a saved choice the

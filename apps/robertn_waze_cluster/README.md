@@ -67,8 +67,8 @@ The app is in the head unit's display language.
   greyed and the page says `Driver profile can't be read`.
 - **Hide BMW's turn box:** ticked (the default), BMW's turn-by-turn box on
   the cluster is hidden while the map shows.
-- **Turn card:** the next manoeuvre (arrow, distance, road) and the arrival
-  time drawn over the cluster map during a route: **At the top** (the
+- **Turn card:** the next manoeuvre (arrow, distance, road), the arrival
+  time and the time left drawn over the cluster map during a route: **At the top** (the
   default), **Below the arrow** or **Off**. With CarPlay, your phone draws no
   turn card or arrival time of its own on the cluster map. Android Auto draws
   its own, so ours shows over it only once you choose a place.

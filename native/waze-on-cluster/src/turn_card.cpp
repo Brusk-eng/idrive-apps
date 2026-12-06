@@ -396,50 +396,67 @@ void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compac
             c.blend(x, y, 16, 20, 28, edge(rad - d) * 0.88f);
         }
     const CardFont &df = card_font_distance(), &rf = card_font_road();
-    /* the arrival time at the line's right end, a small flag before it: the
-     * room left of the flag is the text's */
-    const int text_end = (int)kTurnCardW - 12;
-    int arrival_w = 0, flag_x = text_end + 12;
-    const std::vector<CardRun> arrival = card_line(rf, m.arrival, 80, &arrival_w);
-    if (!arrival.empty())
-        flag_x = text_end - arrival_w - 5 - 17;   /* the flag's ink ends 17 px into its 22 */
-    const int room_end = arrival.empty() ? text_end : flag_x - 8;
-    auto draw_arrival = [&](int base) {
-        if (arrival.empty())
-            return;
-        Maneuver f;
-        f.kind = Maneuver::Arrive;
-        draw_icon(&c, f, flag_x, base - 20, 22);
-        draw_line(&c, rf, arrival, text_end - arrival_w, base, 200, 208, 220);
+    /* The arrival time's segment at the right end, after a thin divider:
+     * the time in the distance's bold, the time left in grey (on the
+     * second line; on the compact card after the time, where it fits). The
+     * text left of the divider ends before it. No arrival time: no segment. */
+    const int text_end = (int)kTurnCardW - 12, gap = 10;
+    int arrival_w = 0, left_w = 0;
+    const std::vector<CardRun> arrival = card_line(df, m.arrival, 100, &arrival_w);
+    std::vector<CardRun> left = arrival.empty() ? std::vector<CardRun>() : card_line(rf, m.remaining, 100, &left_w);
+    auto divider = [&](int x, int y0, int y1) {
+        for (int y = y0; y < y1; y++)
+            c.blend(x, y, 96, 102, 112, 1);
     };
     if (compact) {
         /* one line: the arrow smaller, then the distance in bold and the
          * road after it, on one baseline */
         draw_icon(&c, m, 6, 3, 28);
-        const int tx = 42, base = 25, gap = 10;
-        int dw = 0;
+        const int tx = 42, base = 25;
+        int dw = 0, rw = 0;
+        card_line(df, m.distance, 999, &dw);
+        card_line(rf, m.road, 999, &rw);
+        /* the time left only where the distance and some of the road (60 px,
+         * or the whole of a shorter one) still fit */
+        int seg_x = text_end - arrival_w - (left.empty() ? 0 : 8 + left_w);
+        if (!left.empty() && tx + dw + gap + (rw < 60 ? rw : 60) > seg_x - 2 * gap) {
+            left.clear();
+            seg_x = text_end - arrival_w;
+        }
+        const int room_end = arrival.empty() ? text_end : seg_x - 2 * gap;
         const std::vector<CardRun> dist = card_line(df, m.distance, room_end - tx, &dw);
         draw_line(&c, df, dist, tx, base, 255, 255, 255);
         const int rx = dist.empty() ? tx : tx + dw + gap;
-        if (room_end - rx >= 16) {   /* room for a letter and the ellipsis */
+        if (arrival.empty() || room_end - rx >= 16) {   /* room for a letter and the ellipsis */
             const std::vector<CardRun> road = card_line(rf, m.road, room_end - rx, nullptr);
             draw_line(&c, rf, road, rx, base, 200, 208, 220);
         }
-        draw_arrival(base);
+        if (!arrival.empty()) {
+            divider(seg_x - gap, 7, 28);
+            draw_line(&c, df, arrival, seg_x, base, 255, 255, 255);
+            if (!left.empty())
+                draw_line(&c, rf, left, text_end - left_w, base, 176, 182, 190);
+        }
         return;
     }
     draw_icon(&c, m, 6, 4, 48);
     /* the text right of the arrow: the distance in bold on top, the road
-     * below, the arrival time at the top line's end; the distance alone in
-     * the middle */
+     * below; the distance alone in the middle */
     const int tx = 62;
-    const std::vector<CardRun> road = card_line(rf, m.road, text_end - tx, nullptr);
+    const int seg_w = arrival_w > left_w ? arrival_w : left_w;
+    const int div_x = text_end - seg_w - 12, room_end = arrival.empty() ? text_end : div_x - gap;
+    const std::vector<CardRun> road = card_line(rf, m.road, room_end - tx, nullptr);
     const int base = road.empty() ? 37 : 27;
     const std::vector<CardRun> dist = card_line(df, m.distance, room_end - tx, nullptr);
     draw_line(&c, df, dist, tx, base, 255, 255, 255);
     if (!road.empty())
         draw_line(&c, rf, road, tx, 48, 200, 208, 220);
-    draw_arrival(base);
+    if (!arrival.empty()) {
+        divider(div_x, 10, (int)kTurnCardH - 10);
+        draw_line(&c, df, arrival, text_end - arrival_w, left.empty() ? 37 : 27, 255, 255, 255);
+        if (!left.empty())
+            draw_line(&c, rf, left, text_end - left_w, 48, 176, 182, 190);
+    }
 }
 
 }  // namespace woc

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /* Writes every kind of turn card, over a map-coloured ground, as one PAM
  * picture (RGB_ALPHA), to look at the drawing; "compact" the compact cards
- * (below the arrow), "eta" each with an arrival time:
+ * (below the arrow), "eta" each with an arrival time and a time left, under
+ * an hour on some and over on others:
  *
  *   make build/host/turn_card_preview && build/host/turn_card_preview [compact] [eta] > cards.pam
  */
@@ -68,6 +69,14 @@ int main(int argc, char **argv)
             char at[8];
             std::snprintf(at, sizeof at, "%02d:%02d", (8 + k) % 24, (k * 7) % 60);
             m.arrival = at;
+            /* every third without a time left, as when travelTime does not read */
+            const int left = (k % 3 == 2) ? 0 : (k % 2 ? 5 + k * 2 : 60 + k * 9);
+            char ls[16] = "";
+            if (left && left < 60)
+                std::snprintf(ls, sizeof ls, "%d min", left);
+            else if (left)
+                std::snprintf(ls, sizeof ls, "%d h %02d", left / 60, left % 60);
+            m.remaining = ls;
         }
         std::vector<uint8_t> card;
         render_turn_card(m, &card, compact);
