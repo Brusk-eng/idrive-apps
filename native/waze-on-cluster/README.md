@@ -183,8 +183,9 @@ the card's right end (on the compact card the time left only where the
 road still fits), is the destination's as the navigation has it
 (Guidance's finalDestinationInfo, event 0x8005, `src/arrival.h`). Nothing
 in it says whether its hour is the car's (CarPlay's is UTC until the phone
-sends its time zone), so the card checks it against the car's own clock
-(KombiIF's statusShowTimeDate) plus the time left: within 2 min, it shows
+sends its time zone), so the card checks each payload, as it comes, against
+the car's own clock (KombiIF's statusShowTimeDate) plus the time left, and
+keeps the outcome until the next one: within 2 min, it shows
 it; off by a time zone's whole quarter hours, it shows the car's clock plus
 the time left; otherwise, or while the car's clock is not known, no
 segment. The log has the event's length and the 26 bytes the card reads, in

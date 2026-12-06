@@ -14,7 +14,10 @@
  * payload's time within 2 min, the car's clock plus the time left off by a
  * time zone's quarter hours (whole minutes, as NavController rounds),
  * nothing for any other difference, no clock, no time left or the no-route
- * default, through midnight too; the time left only with a time. */
+ * default, through midnight too; the time left only with a time. Each
+ * payload judged once as it comes, its outcome kept while the clock goes on
+ * (standing still); one that came before the clock judged once when the
+ * first sample comes. */
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -189,14 +192,20 @@ int main()
     /* what the card shows across the navigation's changes */
     {
         ArrivalShown n;
-        ok("shown: no clock: neither the time nor the time left", n.set(p.data(), p.size(), -1) == false && n.time().empty() &&
-                                                                    n.left().empty() && n.last_check() == ArrivalCheck::NoClock);
-        ok("shown: the clock comes: the payload checked again, the time and the time left", n.check(NOW) && n.time() == "14:05" &&
-                                                                                                n.left() == "21 min");
-        ok("shown: off by 7 min: neither", n.check(NOW + 420) && n.time().empty() && n.left().empty() &&
-                                              n.last_check() == ArrivalCheck::Mismatch);
-        ok("shown: a time zone off: the corrected time with its time left", n.check(NOW + 3600) && n.time() == "15:05" &&
-                                                                               n.left() == "21 min");
+        ok("shown: a payload before the clock: neither the time nor the time left",
+           n.set(p.data(), p.size(), -1) == false && n.time().empty() && n.left().empty() && n.last_check() == ArrivalCheck::NoClock);
+        ok("shown: no sample yet changes nothing", !n.clock(-1) && n.time().empty());
+        ok("shown: the first clock sample: that payload checked once, its time and time left",
+           n.clock(NOW) && n.time() == "14:05" && n.left() == "21 min" && n.last_check() == ArrivalCheck::Matches);
+        /* standing still: no new payload while the clock goes on */
+        ok("shown: the clock 10 min on, the payload unchanged: the time kept", !n.clock(NOW + 600) && n.time() == "14:05" &&
+                                                                                   n.left() == "21 min");
+        ok("shown: and an hour on: still kept", !n.clock(NOW + 3600) && n.time() == "14:05");
+        ok("shown: a new payload 7 min off the clock: neither", n.set(p.data(), p.size(), NOW + 420) && n.time().empty() &&
+                                                                   n.left().empty() && n.last_check() == ArrivalCheck::Mismatch);
+        ok("shown: a later clock sample does not judge it again", !n.clock(NOW) && n.time().empty());
+        ok("shown: a new payload a time zone off: the corrected time with its time left",
+           n.set(p.data(), p.size(), NOW + 3600) && n.time() == "15:05" && n.left() == "21 min");
         ArrivalShown a;
         ok("shown: a payload's time and time left", a.set(p.data(), p.size(), NOW) && a.time() == "14:05" && a.left() == "21 min");
         ok("shown: the same payload again changes nothing", !a.set(p.data(), p.size(), NOW));

@@ -28,9 +28,9 @@
  * phone to another (ArrivalShown). The arrival time shows only as it checks
  * against the car's clock, KombiIF's statusShowTimeDate (0xB51B major 1,
  * instance 1, event 0x801E in eventgroup 1, which uid 5000's policy allows
- * as well; only that event is handled), plus the time left (arrival.h); the
- * clock's first payload is logged in hex, and each change of the check's
- * outcome. The log has that event's length and its
+ * as well; only that event is handled), plus the time left (arrival.h),
+ * once as each payload comes, its outcome kept until the next; the clock's
+ * first payload is logged in hex, and each change of the check's outcome. The log has that event's length and its
  * first 26 bytes in hex, the ones the card reads, never the rest (the
  * destination's position and more): a change of them at most once a
  * minute, or once every 10 s when what the card shows changes, to check

@@ -274,23 +274,17 @@ void GuidanceLink::on_guide_availability(bool up)
 
 void GuidanceLink::on_kombi_availability(bool up)
 {
-    bool changed = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (up == kombi_up_)
             return;
         kombi_up_ = up;
-        if (up) {
+        if (up)
             kombi_up_since_ = std::chrono::steady_clock::now();
-        } else {
-            clock_.clear();   /* not known: no arrival time */
-            changed = arrival_.check(-1);
-            note_check();
-        }
+        else
+            clock_.clear();   /* not known: the next payload shows no arrival time */
     }
     log_info("guidance: KombiIF (the car's clock) %s", up ? "offered" : "gone");
-    if (changed)
-        wake();
 }
 
 void GuidanceLink::on_clock(const std::shared_ptr<vsomeip::message> &msg)
@@ -311,7 +305,9 @@ void GuidanceLink::on_clock(const std::shared_ptr<vsomeip::message> &msg)
             clock_.clear();   /* out of range: no sample */
         else
             clock_.set(sod, now);
-        changed = arrival_.check(clock_.now(now));
+        /* a payload is checked as it comes; one that came before the clock
+         * was known, once it is (ArrivalShown) */
+        changed = sod >= 0 && arrival_.clock(clock_.now(now));
         note_check();
     }
     if (first)

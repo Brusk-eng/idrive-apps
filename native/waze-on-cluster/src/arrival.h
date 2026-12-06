@@ -196,7 +196,12 @@ inline ArrivalCheck check_arrival(const uint8_t *p, size_t n, int local_now, std
  * it, never without it; dropped when the navigation stops guiding or
  * guidance passes from one phone to another (guidingProvider from one
  * non-zero value to another: CarPlay to Android Auto), and kept at a
- * route's start (0 to a phone), whose payload may come just before. */
+ * route's start (0 to a phone), whose payload may come just before.
+ *
+ * Each payload is checked once, against the car's clock as it comes, and
+ * its outcome kept until the next: the navigation sends none while the car
+ * stands still, and the time left then stays as it was. A payload that came
+ * while the car's clock was not known is checked once the clock is. */
 class ArrivalShown {
 public:
     /* A finalDestinationInfo payload, checked against the car's local time
@@ -207,17 +212,14 @@ public:
         payload_.assign(p, p + (n < kArrivalFixedBytes ? n : kArrivalFixedBytes));
         return check(local_now);
     }
-    /* The car's clock changed: the last payload checked again; true when
-     * what the card shows changed. */
-    bool check(int local_now)
+    /* A sample of the car's clock, local_now: the last payload checked if
+     * it came while the clock was not known; true when what the card shows
+     * changed. */
+    bool clock(int local_now)
     {
-        std::string time;
-        check_ = check_arrival(payload_.data(), payload_.size(), local_now, &time, &diff_s_);
-        const std::string left = time.empty() ? std::string() : time_left(payload_.data(), payload_.size());
-        const bool changed = time != time_ || left != left_;
-        time_ = time;
-        left_ = left;
-        return changed;
+        if (check_ != ArrivalCheck::NoClock || local_now < 0)
+            return false;
+        return check(local_now);
     }
     /* The guiding as GuidedCard::guiding() says, before and after a change. */
     void guiding(int was, int now)
@@ -246,6 +248,17 @@ public:
     int diff_s() const { return diff_s_; }
 
 private:
+    bool check(int local_now)
+    {
+        std::string time;
+        check_ = check_arrival(payload_.data(), payload_.size(), local_now, &time, &diff_s_);
+        const std::string left = time.empty() ? std::string() : time_left(payload_.data(), payload_.size());
+        const bool changed = time != time_ || left != left_;
+        time_ = time;
+        left_ = left;
+        return changed;
+    }
+
     std::vector<uint8_t> payload_;   /* the last payload's fixed part */
     std::string time_, left_;
     ArrivalCheck check_ = ArrivalCheck::None;
