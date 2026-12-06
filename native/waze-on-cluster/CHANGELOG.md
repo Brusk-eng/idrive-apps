@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.32
+
 Save logs adds `kombi-net.txt`: the head unit's link to the cluster as it was when the Logs page opened (a ping of the cluster, the IPsec associations and counters, the sockets to it and vsomeipd's lines about its services), so a report of the map going with "display service not available" shows whether the cluster still answers.
 
 ## 0.14.31
