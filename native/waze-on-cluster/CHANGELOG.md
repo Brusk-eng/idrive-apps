@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Reading CarPlay's guidance for the turn card cannot crash CarPlay. On a
+CarPlay build where it does not find what it expects, CarPlay runs as it
+ships and the turn card shows the navigation's route box.
+
 ## 0.16.0
 
 The turn card shows the phone's own next manoeuvre, from CarPlay's and
