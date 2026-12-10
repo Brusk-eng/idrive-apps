@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.1
+
 While the turn card is on and the navigation guides with the map on the
 cluster, the cluster's central display area set to Off or Assisted Driving
 View leaves the card without manoeuvres; a line under **Show an example**

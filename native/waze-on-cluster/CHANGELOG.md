@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.3
+
 While the turn card is on, its map shows on the cluster and the navigation
 guides, the status line names the cluster setting that keeps the card
 without manoeuvres: the central display area set to Off or Assisted Driving
