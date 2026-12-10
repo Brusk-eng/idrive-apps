@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.0
+
 The turn card shows the phone's own next manoeuvre, from CarPlay's and
 Android Auto's guidance as carplay and aapd receive it, whatever the
 cluster's central display area is set to (Off and Assisted Driving View
