@@ -77,6 +77,42 @@ part that differs: a loaded segment (`loaded segment 1 (r-x, file
 build).
 `collect-logs.sh` includes its output.
 
+**Patch report.** `status` also prints one `report:` line
+(`patch_report.js`), the build's patch state for the Store's anonymous
+usage statistics: the target (`carplay`, or `aapd` for Android Auto's
+patcher), the version its debug source paths name, the first 16 hex
+digits of its GNU build-id (of its SHA-256 without one), `patchable`, and
+each edit's result: `applied` (found and verified), `skipped` (an
+optional edit the build lacks: the map URL, the ShowUI URL, Android
+Auto's ready start), `refused` (not found or not verified) or `other`
+(the file is not an ELF the locator reads), with the reason for each edit
+not applied, printable ASCII, at most 160 bytes. Every edit the
+classifier reads is reported, so a new edit is reported as soon as it
+classifies. Android Auto's are aapd's sites (`gate`, `selfstart-call`,
+`selfstart-guard`, `screen`, `readystart`), then what the plan does to
+the copy of `/etc/aapd.conf` (its original: our trusted backup, else the
+file): `conf-geometry`, the cluster geometry, required (`refused` with
+`aapd_conf.js`'s reason when the file lacks what it needs, `other` when
+it cannot be read), then each further field `aapd_conf.js` `edited` reads
+back from that edit as `conf-<field>`, `applied` when the edit sets it,
+else `skipped` with `aapd_conf.js`'s reason (`conf-fps`: the cluster
+codec definition has no `FRAME_RATE`); Android Auto is `patchable` only with every site of the
+four and the geometry applied. `patchd` keeps each target's last report in
+`/run/mgu-patches/waze-on-cluster.json`, `{"tool", "v", "targets": [...]}`
+with the tool's version from the `component.json` installed beside it,
+written through a temporary file of the writing process and renamed, only
+when it changes, also across a restart of `patchd` in the same boot;
+tmpfs, so nothing of it is written to the eMMC. Besides each status read,
+`patchd` reads both patches' state 10 seconds after its start, so every
+head-unit start reports its builds whether or not the app is opened, well
+before the Store's updater sends its day's ping (with its first check, a
+minute after it starts). That read runs carplay's patcher, then aapd's
+(each holds about 200 MB while it reads), at nice 19, the lowest CPU
+priority, which an I/O scheduler that takes priorities turns into the
+lowest best-effort I/O priority. The boot step writes no report: with a
+plan already made it arms that plan without reading carplay or aapd, and
+it reads them only to make a plan still to make ("In memory"). The Store's updater reads the file for its daily ping.
+
 **Any build is planned** whose sites are all found and pass every check:
 no list of builds decides whether it is patched, and the install arms it
 as it arms any other. Since two edits run at every CarPlay start (below),
