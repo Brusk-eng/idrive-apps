@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+On iDrive 7, Android Auto's connection to the phone lets its receive
+buffer grow with the traffic, so the main and cluster map video and the
+audio keep up while the map pans. It takes effect the next time Android
+Auto starts.
+
 ## 0.16.3
 
 The shutdown checks for CarPlay and Android Auto run together and wait up to half a second for service status. A slow check leaves the other service’s recovery record intact.
