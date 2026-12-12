@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.3
+
 The shutdown checks for CarPlay and Android Auto run together and wait up to half a second for service status. A slow check leaves the other service’s recovery record intact.
 
 ## 0.16.2
