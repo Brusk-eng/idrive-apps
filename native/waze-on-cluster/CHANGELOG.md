@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.4
+
 On iDrive 7, Android Auto's connection to the phone lets its receive
 buffer grow with the traffic, so the main and cluster map video and the
 audio keep up while the map pans. It takes effect the next time Android
