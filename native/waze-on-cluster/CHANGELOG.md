@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.2
+
 CarPlay and Android Auto ask the phone to send the cluster map at most 30
 frames a second, the most the cluster shows, instead of up to 60, to save
 Wi-Fi the phone's audio goes over. Like any change of the patch, it takes
