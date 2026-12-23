@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.20.1
+
 Uses less of the head unit's processor during wireless CarPlay and Android
 Auto: Maps on cluster reads the head unit's diagnostic log only while you
 run **Start capture**.
