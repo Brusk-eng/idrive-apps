@@ -250,6 +250,11 @@
       "mode": "0644"
     },
     {
+      "path": "cluster_map_pictures.js",
+      "from": "js/cluster_map_pictures.js",
+      "mode": "0644"
+    },
+    {
       "path": "collect-logs.sh",
       "from": "tools/collect-logs.sh",
       "mode": "0755"

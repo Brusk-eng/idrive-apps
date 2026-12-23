@@ -300,6 +300,17 @@ void MapFeeds::repeat(uint64_t id, int64_t now_ms)
     feed_hud(now_ms);
 }
 
+bool MapFeeds::latest(std::vector<uint8_t> *out, uint32_t *w, uint32_t *h, uint64_t *id) const
+{
+    if (!(cluster_ && cluster_->latest(out)) && !(hud_ && hud_->latest(out)))
+        return false;
+    *w = frame_w_;
+    *h = frame_h_;
+    *id = id_;
+    /* a layer still at the size before has that size's picture */
+    return out->size() == (size_t)frame_w_ * frame_h_ * 3 / 2;
+}
+
 void MapFeeds::set_stream(bool live, bool frozen, Picture picture)
 {
     const bool was = live_ && !frozen_ && picture_ == Picture::Shown;

@@ -44,6 +44,7 @@
 #include "config.h"
 #include "control.h"
 #include "opt_in.h"
+#include "picture_share.h"
 #include "guide_setting.h"
 #include "cluster_nav_view.h"
 #include "guidance_link.h"
@@ -619,6 +620,10 @@ int serve(Config cfg)
     if (guidance_tried)
         log_info("guidance: off; the turn card shows the app's example only, and the map stays over BMW's route");
 
+    PictureShare share("/run/waze-on-cluster/pictures", "tm_oap_app");
+    if (!share.listen(&err))
+        log_warn("pictures: not shared: %s", err.c_str());
+
     std::vector<uint8_t> frame;
     StatusLog status_log;
     int64_t last_status_write = -1;
@@ -669,6 +674,8 @@ int serve(Config cfg)
             p.push_back(pollfd{guidance.fd(), POLLIN, 0});   /* a new manoeuvre */
         if (guided && guidance.hook_fd() >= 0)
             p.push_back(pollfd{guidance.hook_fd(), POLLIN, 0});   /* the phone's own guidance */
+        const size_t share_at = p.size();
+        share.poll_fds(&p);
         const size_t view_at = p.size();
         if (layouts.fd() >= 0)
             p.push_back(pollfd{layouts.fd(), POLLIN, 0});   /* carplay's and aapd's view notices */
@@ -694,6 +701,7 @@ int serve(Config cfg)
         }
         if (view_at < p.size() && (p[view_at].revents & POLLIN))
             layouts.read_notices();
+        share.poll(p, share_at);
         Maneuver next;
         if (guided && guidance.take(&next))   /* each pass: it also subscribes once due */
             server.set_guided(next);
@@ -709,6 +717,8 @@ int serve(Config cfg)
         uint32_t frame_w = 0, frame_h = 0;
         HudPart hud_part;
         if (producer.take(&frame, &id, &same, &part, &frame_w, &frame_h, &hud_part)) {
+            if (!same && share.wanted())
+                share.put(frame, frame_w, frame_h, part, id, now);
             if (same) {
                 feed.repeat(id, now);
             } else if (part.set()) {
@@ -758,6 +768,14 @@ int serve(Config cfg)
         const VideoProducer::StreamState st = producer.update_live(live, now);
         producer.set_pictures(feed.wants_frames());
         feed.set_stream(live, st.frozen, st.picture);
+        if (share.wanted()) {
+            const bool shown = live && !st.frozen && st.picture == Picture::Shown && feed.wants_frames();
+            std::vector<uint8_t> newest;
+            /* a map standing still has no new picture for the first reader */
+            if (shown && share.empty() && feed.latest(&newest, &frame_w, &frame_h, &id))
+                share.put(newest, frame_w, frame_h, OutputPart(), id, now);
+            share.set_shown(shown);
+        }
         feed.set_picture_coming(producer.picture_pending());
         const bool renderer_ev = feed.poll(now, p, feed_fds_from);
         if (feed.fps_cap() != fps_cap) {
