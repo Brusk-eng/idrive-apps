@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Other tools and apps can read the map's pictures as Maps on cluster decodes
+them, so none has to decode the stream again. Nothing changes for those
+that don't.
+
 ## 0.20.4
 
 On iDrive 8, the HUD map fills its area. On M cars a dark strip was left
