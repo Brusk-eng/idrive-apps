@@ -77,6 +77,7 @@ function open(on, opts) {
                     try { file = fs.openSync(ev.path, 'r'); } catch (e) { return s.destroy(); }
                     hello = ev;
                 } else if (ev.ev === 'map') {
+                    if (ev.shown !== 1) newest = null;   /* one from before the map went */
                     setShown(ev.shown === 1);
                 } else if (ev.ev === 'picture' && ev.format === 'yuv420') {
                     newest = ev;

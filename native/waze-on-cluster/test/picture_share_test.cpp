@@ -132,6 +132,11 @@ int main()
         ok("which it gets", c.read(&p) && p.id == 11 && is(p, 5, 6, 7));
 
         std::vector<uint8_t> small = atlas(64, 32, 9, 9, 9);
+        s.put(small, 64, 32, whole, 12, 6);
+        s.set_shown(true);
+        s.set_shown(false);
+        s.set_shown(true);
+        ok("a picture from before the map went and came back is not the map's", !c.read(&p) && c.shown());
         s.put(small, 128, 32, whole, 12, 6);
         s.put(std::vector<uint8_t>(PictureShare::kSlotBytes), 1920, 730, whole, 12, 6);
         s.set_shown(true);

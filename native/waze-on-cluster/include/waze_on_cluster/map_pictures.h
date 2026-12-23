@@ -13,6 +13,8 @@
  *       if (map.read(&pic)) {
  *           ... use pic ...
  *           if (!map.intact(pic)) { ... overwritten meanwhile: drop the result ... }
+ *       } else if (!map.connected()) {
+ *           sleep(2);
  *       }
  *   }
  *
@@ -54,8 +56,8 @@ public:
     MapPictures(const MapPictures &) = delete;
     MapPictures &operator=(const MapPictures &) = delete;
 
-    /* False while Maps on cluster does not run or has no pictures to share:
-     * try again in a few seconds. */
+    /* False while Maps on cluster does not run. After that, and after
+     * read() finds the connection ended, wait a few seconds to try again. */
     bool connect(const char *path = "/run/waze-on-cluster/pictures.sock")
     {
         close();
@@ -105,12 +107,13 @@ public:
                     }
                 } else if (l.find("\"ev\":\"map\"") != std::string::npos) {
                     shown_ = number(l, "shown") != 0;
+                    got = got && shown_;   /* one from before the map went */
                 } else if (l.find("\"ev\":\"picture\"") != std::string::npos) {
-                    got = picture(l, out) || got;
+                    got = (shown_ && picture(l, out)) || got;
                 }
             }
         }
-        return got && shown_;
+        return got;
     }
 
     /* Whether the picture's pixels were still its own until now. */

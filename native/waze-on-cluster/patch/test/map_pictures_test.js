@@ -82,9 +82,10 @@ serve().then(function (s) {
     return until(1);
 }).then(function (g) {
     assert.deepStrictEqual(g, [false], 'no picture without a map');
-    client.write(line({ ev: 'map', shown: 1 }));
-    return until(1);
-}).then(function () {
+    client.write(line({ ev: 'map', shown: 1 }) + put(10, 78) + line({ ev: 'map', shown: 0 }) + line({ ev: 'map', shown: 1 }));
+    return until(3);
+}).then(function (g) {
+    assert.deepStrictEqual(g, [true, false, true], 'none from before the map went and came back');
     client.destroy();
     return until(2);
 }).then(function (g) {

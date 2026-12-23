@@ -655,8 +655,8 @@ read it, and not at all while none does.
 Both are MPL-2.0 and show their use at the top. Reading needs the group
 `tm_oap_app`, as cluster-render's socket does: every OAP app has it, and a
 tool's unit that does not run as root asks for it with
-`SupplementaryGroups=tm_oap_app`. A tool or app that reads them requires the
-`waze-on-cluster` release that added this.
+`SupplementaryGroups=tm_oap_app`. A tool or app that reads them requires a
+`waze-on-cluster` release that has these files.
 
 **What comes.** The pictures made for the map, and no others: none while the
 map is on neither the cluster nor the HUD, about one a second while it is on
