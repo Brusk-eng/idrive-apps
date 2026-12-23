@@ -200,6 +200,11 @@
       "mode": "0644"
     },
     {
+      "path": "processes.js",
+      "from": "patch/processes.js",
+      "mode": "0644"
+    },
+    {
       "path": "logs.js",
       "from": "patch/logs.js",
       "mode": "0644"

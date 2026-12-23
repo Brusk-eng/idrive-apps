@@ -706,8 +706,9 @@ and reporting a problem"), or run as root on the unit
 writes `woc-logs-<UTC date and time>.tar.gz` into the folder (`/tmp` by
 default) and prints its path. The archive holds both tools' logs, the kept
 journal, the samples of each second (`samples.log`), patchd's CarPlay and
-DLT lines and the DLT capture's own log (`patchd-logs.json`), the
-status files, the patchers' state and the head unit's restart records.
+DLT lines and the DLT capture's own log (`patchd-logs.json`), every
+process with its CPU over 3 s, memory, app or service and command line
+(`processes.txt`), the status files, the patchers' state and the head unit's restart records.
 `kombi-net.txt` shows the head unit's link to the cluster (KOMBI), whose
 display service the map needs, as it is when you press Save logs:
 strongSwan's IPsec associations (`ipsec statusall`) and journal, the
@@ -734,7 +735,8 @@ sources are left out.
   lines that explain nothing (the firewall's blocked packets, Wi-Fi scans,
   audit records) and with a short summary of each boot's kernel log. Every
   30 s it adds a load line: the load averages, MemAvailable, the processes
-  in D state and the 5 processes that used the most CPU.
+  in D state and the 12 processes that used the most CPU, each with the app
+  or systemd service it belongs to, its CPU and its memory.
 - It writes the newest of those lines to `/var/opt/waze-on-cluster/journal/`
   only when they are worth keeping across a restart: shortly after a
   failure (an `INCIDENT` line, a crash or failure of carplay, aapd or one
