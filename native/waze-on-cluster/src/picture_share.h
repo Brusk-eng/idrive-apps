@@ -73,7 +73,11 @@ private:
     std::string path_, group_;
     int listen_fd_ = -1;
     bool full_ = false;          /* no descriptor for another client, until one leaves */
-    std::vector<int> clients_;
+    struct Client {
+        int fd;
+        std::string who;   /* for the log */
+    };
+    std::vector<Client> clients_;
     uint8_t *ring_ = nullptr;
     uint64_t seq_ = 0;           /* the newest picture's; 0: none */
     uint64_t told_ = 0;          /* the last one the clients were told of */

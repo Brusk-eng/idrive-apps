@@ -50,8 +50,8 @@ std::string peer(int fd)
 
 PictureShare::~PictureShare()
 {
-    for (int fd : clients_)
-        close(fd);
+    for (const Client &c : clients_)
+        close(c.fd);
     close_ring();
     if (listen_fd_ >= 0) {
         close(listen_fd_);
@@ -90,8 +90,8 @@ void PictureShare::poll_fds(std::vector<pollfd> *fds) const
 {
     /* a negative descriptor is passed over */
     fds->push_back(pollfd{full_ ? -1 : listen_fd_, POLLIN, 0});
-    for (int fd : clients_)
-        fds->push_back(pollfd{fd, 0, 0});   /* only its end: a client says nothing */
+    for (const Client &c : clients_)
+        fds->push_back(pollfd{c.fd, 0, 0});   /* only its end: a client says nothing */
 }
 
 void PictureShare::poll(const std::vector<pollfd> &fds, size_t first)
@@ -116,8 +116,8 @@ void PictureShare::accept_client()
         close(fd);
         return;
     }
-    clients_.push_back(fd);
-    log_info("pictures: read by %s", peer(fd).c_str());
+    clients_.push_back(Client{fd, peer(fd)});
+    log_info("pictures: read by %s", clients_.back().who.c_str());
     const std::string hello = "{\"ev\":\"hello\",\"version\":1,\"path\":\"" + path_ + "\",\"slots\":" +
                               std::to_string(kSlots) + ",\"slot_bytes\":" + std::to_string(kSlotBytes) +
                               ",\"pixels_at\":" + std::to_string(kPixelsAt) + "}\n";
@@ -225,14 +225,14 @@ bool PictureShare::send(int fd, const std::string &line) const
 void PictureShare::send_all(const std::string &line)
 {
     for (size_t i = clients_.size(); i-- > 0;)
-        if (!send(clients_[i], line))
+        if (!send(clients_[i].fd, line))
             drop(i);
 }
 
 void PictureShare::drop(size_t i)
 {
-    log_info("pictures: %s left", peer(clients_[i]).c_str());
-    close(clients_[i]);
+    log_info("pictures: %s left", clients_[i].who.c_str());
+    close(clients_[i].fd);
     clients_.erase(clients_.begin() + (long)i);
     full_ = false;
     if (clients_.empty())
