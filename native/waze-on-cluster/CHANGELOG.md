@@ -7,6 +7,9 @@ connected over 2.4 GHz Wi-Fi. The phone takes a 1920x1080 cluster map over
 5 GHz only, and the car offered it nothing else since 0.18.0; it now offers
 1280x720 as well. On 2.4 GHz, map layouts larger than 1280x720 are not
 available. Restart the head unit once after the update.
+Other tools and apps can read the map's pictures as Maps on cluster decodes
+them, so none has to decode the stream again. Nothing changes for those
+that don't.
 
 ## 0.20.4
 

@@ -427,8 +427,19 @@ static void show_off()
     ok("Off: the cluster's map up first, the stock map and box parked behind it and the hold",
        map_up() && shown("map", f1) && feeds.status("decode").state == "showing");
 
+    std::vector<uint8_t> newest;
+    uint32_t w = 0, h = 0;
+    uint64_t id = 0;
+    ok("the newest picture for a reader that joins a map standing still, whole, with its size and id",
+       feeds.latest(&newest, &w, &h, &id) && newest.size() == f1.size() && w == 1088 && h == 480 && id &&
+           std::equal(newest.begin() + 1088, newest.end(), f1.begin() + 1088));
+    feeds.set_frame_size(1632, 720);
+    ok("none while the layer still has the size before", !feeds.latest(&newest, &w, &h, &id));
+    feeds.set_frame_size(1088, 480);
+
     /* Off from the cluster alone: the app sends the cluster off */
     feeds.set_cluster(false);
+    ok("Off: no newest picture", !feeds.latest(&newest, &w, &h, &id));
     pump(5000, &f2);
     FeedStatus st = feeds.status("decode");
     ok("Off from the cluster: no feed or layer, nothing wanted, the map's slot and the hold released, the stock map and box back",
