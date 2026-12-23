@@ -325,11 +325,14 @@ is required even with a connected alternate screen. The app shows
 **Waiting for the phone** without a stream. **Shown by the cluster**
 means BMW is responsible for a live stream, without confirming visible pixels.
 
-**Cluster and HUD** mirrors the stream on the HUD at 612×352. The high
-display crop covers the standard, M road and sport safe areas (1376×790
-at 48,58 in 1920×900). It stays fixed through Check Control layout
-changes, so the map may be off centre. The mid display uses 800×460 at
-560,150 in 1920×720. Other sizes and Android Auto guidance are excluded.
+**Cluster and HUD** mirrors the stream on the HUD. On an M car
+(`/etc/carplay_bmw_m.conf`) the phone draws in a part of the 1920×900 high
+display picture, one for the road layout (1544×644 at 328,148) and one for
+the sport layout (672×526 at 34,204), and leaves the rest black; on other
+cars in all of it. The tool takes an M area when all of the picture
+outside it is black and shows the part around the area's safe area, so no black strip comes on the HUD. The
+mid display uses 800×460 at 560,150 in 1920×720. Other sizes and Android
+Auto guidance are excluded.
 **Size** defaults to 85% of the HUD width and goes up to all of it.
 **Position** moves the map. The scene is 353×203, the HUD's map box on the
 HUD High 3.5. Other HUDs have other boxes (cluster firmware,

@@ -97,6 +97,8 @@ std::string status_line(const FeedStatus &s, const TurnCardSetting &card, const 
            (s.hud_standard_pct ? ",\"hud_standard_pct\":" + std::to_string(s.hud_standard_pct) : std::string()) +
            (s.hud_max_pct ? ",\"hud_max_pct\":" + std::to_string(s.hud_max_pct) : std::string()) +
            ",\"hud_x\":" + std::to_string(s.hud_offset_x) + ",\"hud_y\":" + std::to_string(s.hud_offset_y) +
+           (s.hud_room_x >= 0 ? ",\"hud_room_x\":" + std::to_string(s.hud_room_x) + ",\"hud_room_y\":" + std::to_string(s.hud_room_y)
+                              : std::string()) +
            ",\"hud_keep_shown\":" + (s.hud_keep_shown ? "1" : "0") +
            (s.state == "native" ? std::string() : ",\"turn_card\":" + json_escape(card.name()) +
             ",\"turn_card_size_pct\":" + std::to_string(card.size_pct())) +
@@ -476,9 +478,8 @@ int serve(Config cfg)
     vc.udp_port = (uint16_t)cfg.num("udp_port");
     vc.avb_stream = cfg.str("avb_stream");
     vc.drm_device = cfg.str("drm_device");
-    /* iDrive 8: the HUD's part of the cluster display's picture (id8_hud.h) */
     const bool id8 = head_unit_generation() == 8;
-    const std::string tex_key = id8 ? "id8_tex_size" : "tex_size", crop_key = id8 ? "id8_src_crop" : "src_crop";
+    const std::string tex_key = id8 ? "id8_tex_size" : "tex_size";
     if (!cfg.size(tex_key.c_str(), &vc.tex_width, &vc.tex_height)) {
         log_error("%s must be WxH", tex_key.c_str());
         return 1;
@@ -487,13 +488,11 @@ int serve(Config cfg)
         log_error("%s %ux%u: %s", tex_key.c_str(), vc.tex_width, vc.tex_height, e);
         return 1;
     }
-    if (const char *why = parse_source_crop(cfg.str(crop_key.c_str()), &vc.src_crop))
-        log_warn("%s = %s is ignored: %s; the whole picture is the map", crop_key.c_str(), cfg.str(crop_key.c_str()).c_str(),
-                 why);
     if (id8)
-        log_info("iDrive 8: the cluster draws CarPlay's map itself; the HUD map from %s, its %s scaled to %ux%u",
-                 vc.avb_stream.c_str(), cfg.str(crop_key.c_str()).empty() ? "whole picture" : cfg.str(crop_key.c_str()).c_str(),
-                 vc.tex_width, vc.tex_height);
+        log_info("iDrive 8: the cluster draws CarPlay's map itself; the HUD map from %s, its pictures scaled to %ux%u",
+                 vc.avb_stream.c_str(), vc.tex_width, vc.tex_height);
+    else if (const char *why = parse_source_crop(cfg.str("src_crop"), &vc.src_crop))
+        log_warn("src_crop = %s is ignored: %s; the whole picture is the map", cfg.str("src_crop").c_str(), why);
     struct Range { const char *key; long lo, hi; } ranges[] = {
         {"dirty_threshold", 0, 64}, {"dirty_settle_ms", 0, 3600000}, {"tex_level_bits", 0, 3},
         {"target_fps", 0, 60},      {"picture_fps", 0, 60},          {"pan_blocks", 0, 1},
@@ -594,7 +593,7 @@ int serve(Config cfg)
     if (id8) {
         LayoutServe mid;
         mid.id = "ic_box_mid";
-        mid.crop = mid_hud(vc.tex_width, vc.tex_height);
+        mid.crop = mid_hud();
         producer.set_layout(mid);
     }
     MapFeeds feed(fc, !id8 && cfg.num("cluster") == 1, cfg.num("hud") == 1, (unsigned)cfg.num("hud_fps"));
@@ -629,6 +628,7 @@ int serve(Config cfg)
     const AltScreen alt((uint16_t)cfg.num("alt_screen_port"), (uint32_t)cfg.num("alt_screen_uid"));
     StreamLiveness liveness(vc.stall_ms);
     NativeSession native;
+    HighArea high_area;
     Layouts layouts(vc.tex_width, vc.tex_height, vc.carplay_group, vc.src_crop, id8);
     KeyframeAsk keyframe_ask;
     uint64_t keyframe_seq = 0;
@@ -714,6 +714,8 @@ int serve(Config cfg)
             } else if (part.set()) {
                 feed.offer_part(&frame, id, part, now);
             } else {
+                if (id8 && frame_w == vc.tex_width && frame_h == vc.tex_height)   /* the high display's */
+                    hud_part = high_area.part(frame.data(), frame_w, frame_h);
                 feed.set_frame_size(frame_w, frame_h, hud_part);   /* a layout's, or the texture's */
                 feed.offer(&frame, id, now);
             }

@@ -774,6 +774,16 @@ test('iDrive 8: the HUD map chosen beside the cluster\'s own map, sized from 45 
     c.setHudSizeStep(HUD_SIZE_STEPS);
     await until('100 %', () => render.hudWidth === 100 && c.hudSizeText() === 'Size: 100 %' && c.hudSizeStep() === HUD_SIZE_STEPS);
     await until('saved', () => patch.map.hud_width_pct === 100);
+    render.hudRoom = [0, 1];
+    render.announce('native', 'Shown by the cluster');
+    await until('no room to move at 100 %', () => ['left', 'right', 'up', 'down'].every((d) => !c.canMoveHud(d)));
+    const sent = render.received.length;
+    c.moveHud('left');
+    assert.strictEqual(render.received.length, sent, 'nothing sent');
+    render.hudRoom = [47, 0];
+    render.announce('native', 'Shown by the cluster');
+    await until('room at the sides only', () => c.canMoveHud('left') && c.canMoveHud('right') && !c.canMoveHud('up') && !c.canMoveHud('down'));
+    render.hudRoom = null;
     render.hudWidth = 30;
     render.announce('native', 'Shown by the cluster');
     await until('a smaller size saved before', () => c.hudSizeText() === 'Size: 30 %' && c.hudSizeStep() === 0);

@@ -150,6 +150,7 @@ class FakeRender extends LineServer {
         this.native = false;
         this.hudStandard = 0;
         this.hudMax = 0;   /* hud_max_pct; 0: a tool before it */
+        this.hudRoom = null;   /* [hud_room_x, hud_room_y]; null: a tool before them */
         this.turnCard = 'top';   /* as shipped; null: a tool without the turn card */
         this.carplayCard = undefined;   /* 0 or 1 where the phone can draw the card */
         this.turnCardBlocked = null;   /* the cluster setting that keeps the card empty: 'off' or 'assisted_driving_view' */
@@ -191,6 +192,7 @@ class FakeRender extends LineServer {
                 hud_width_pct: this.hudWidth || 0, hud_x: this.hudX || 0, hud_y: this.hudY || 0 });
             if (this.hudStandard) s.hud_standard_pct = this.hudStandard;
             if (this.hudMax) s.hud_max_pct = this.hudMax;
+            if (this.hudRoom) Object.assign(s, { hud_room_x: this.hudRoom[0], hud_room_y: this.hudRoom[1] });
             if (this.hudKeep !== null) s.hud_keep_shown = this.hudKeep;
         }
         /* turnCard null: a tool without the turn card */
