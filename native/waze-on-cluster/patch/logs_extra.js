@@ -774,7 +774,7 @@ if (require.main === module) {
     else if (cmd === 'incidents' && dir) fs.writeFileSync(path.join(dir, 'incidents.txt'), incidentsText(dir, Date.now()), { mode: 0o640 });
     else if (cmd === 'scrub' && dir && process.argv[4]) scrubDir(dir, process.argv[4], SCRUB_MS);
     else {
-        process.stderr.write('usage: logs_extra.js report <dir> | snapshot [dir] | kombi-net <dir> | patchd <dir> | incidents <dir> | scrub <from> <to>\n');
+        process.stderr.write('usage: logs_extra.js report <dir> | processes <dir> | snapshot [dir] | kombi-net <dir> | patchd <dir> | incidents <dir> | scrub <from> <to>\n');
         process.exit(2);
     }
 }

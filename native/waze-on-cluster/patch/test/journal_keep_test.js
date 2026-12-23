@@ -618,13 +618,12 @@ var USEFUL = [
     c.stdout.on('data', function (d) { outText += d; });
     await until('two load lines', function () { return (outText.match(/^load /mg) || []).length >= 2; });
     busy(200);
-    await until('a load line with the busy ones', function () { return / 43\]|\[43\] /.test(outText); });
+    /* a sample may fall between the writes: the three may be in two lines */
+    var named = [/ AlsaRoutingAdap\(AlsaRoutingAdapters\)\[44\] \d+\.\d% 20M/, / natp\[43\] \d+\.\d% 10M/, / node\(my_app\)\[42\] \d+\.\d% 100M/];
+    await until('the busy ones in load lines, named', function () { return named.every(function (x) { return x.test(outText); }); });
     await stop(c);
     assert(/^journal-keep: boot 0a1b2c3d, up \d+ s$/m.test(outText), outText);
     assert(/^load 1\.00 0\.50 0\.25; MemAvailable 100 MiB; D state 0; CPU over 0 s: none; sampled in \d+ ms$/m.test(outText), outText);
-    /* stat may have been written between two samples: the three may be in two lines */
-    [/CPU over 0 s: .*AlsaRoutingAdap\(AlsaRoutingAdapters\)\[44\] \d+\.\d% 20M/, / natp\[43\] \d+\.\d% 10M/, / node\(my_app\)\[42\] \d+\.\d% 100M/]
-        .forEach(function (x) { assert(x.test(outText), x + '\n' + outText); });
     console.log('ok   the service logs a boot line at its start and a load line every LOAD_MS, the busiest with their app or service');
 
     /* written to /var/opt: a failure's lines KEEP_DELAY_MS after it, what
