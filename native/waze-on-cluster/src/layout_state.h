@@ -8,7 +8,8 @@
  * time, the session's active one; libwocpatch.so in carplay declares the
  * areas, switches the active one when asked, and tells this render the
  * moment the phone switched. Android Auto: the stream is one 1920x1080
- * picture (aapd's plan with an aa-layouts line) and each area a set of
+ * picture (aapd's plan with an aa-layouts line), or 1280x720 for a phone
+ * that takes no 1920x1080 (on 2.4 GHz Wi-Fi), and each area a set of
  * margins and insets inside it, which libwocpatch.so in aapd sends the
  * phone; its session file names the stream (`stream 1920 1080`).
  * LayoutState, on the main loop, holds:

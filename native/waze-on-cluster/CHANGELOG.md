@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Android Auto's map shows on the cluster and the HUD again when the phone is
+connected over 2.4 GHz Wi-Fi. The phone takes a 1920x1080 cluster map over
+5 GHz only, and the car offered it nothing else since 0.18.0; it now offers
+1280x720 as well. On 2.4 GHz, map layouts larger than 1280x720 are not
+available. Restart the head unit once after the update.
+
 ## 0.20.4
 
 On iDrive 8, the HUD map fills its area. On M cars a dark strip was left
