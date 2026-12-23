@@ -1835,7 +1835,7 @@ function dltRetryNow() {
  * SESSION_POLL_MS for the layouts; one that ended less than SESSION_END_MS
  * ago counts as running (a brief reconnect). */
 var SESSION_POLL_MS = parseInt(process.env.WOC_SESSION_POLL_MS, 10) || 5000;
-var SESSION_END_MS = parseInt(process.env.WOC_SESSION_END_MS, 10) || 25000;
+var SESSION_END_MS = 25000;
 var projection = null;
 var sessionApp = null;       /* the app of the last session */
 var sessionSeen = 0;         /* when it last ran */
