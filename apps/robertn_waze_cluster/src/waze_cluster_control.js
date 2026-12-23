@@ -17,7 +17,8 @@
  *                    the map's settings (patchd saves them)
  *     tool -> app   {"ev":"status","state":"idle"|"starting"|"showing"|"frozen"|"error"|"unsupported"|"native",
  *                    "target","page","reason","hide_bmw_guidance","guide_disabled","cluster","hud",
- *                    "hud_state","hud_width_pct","hud_standard_pct","hud_max_pct","hud_x","hud_y","hud_keep_shown"}
+ *                    "hud_state","hud_width_pct","hud_standard_pct","hud_max_pct","hud_x","hud_y","hud_room_x","hud_room_y",
+ *                    "hud_keep_shown"}
  *                   (hud_keep_shown 0|1, absent from a tool before it; hud_standard_pct:
  *                    the default size's width where it is not iDrive 7's, as on iDrive 8)
  *                   (unsupported: the head unit refuses the tool, which stays idle;
@@ -794,11 +795,17 @@ class WazeClusterControl extends EventEmitter {
     moveHud(dir) {
         const d = MOVES[dir];
         const at = this.hudOffset();
-        if (!d || !at || !this.canChangeHudSize()) {
+        if (!d || !at || !this.canMoveHud(dir)) {
             return;
         }
         const clamp = (v) => Math.max(-HUD_MOVE_MAX, Math.min(HUD_MOVE_MAX, v));
         this._setHudPos(clamp(at[0] + d[0] * HUD_MOVE_PX), clamp(at[1] + d[1] * HUD_MOVE_PX));
+    }
+    /* Whether the map has room to move that way: none at the HUD's full size,
+     * where a pixel is left at most. */
+    canMoveHud(dir) {
+        const s = this.renderStatus;
+        return this.canChangeHudSize() && !(s[dir === 'left' || dir === 'right' ? 'hud_room_x' : 'hud_room_y'] <= 1);
     }
     canCentreHud() {
         const at = this.hudOffset();

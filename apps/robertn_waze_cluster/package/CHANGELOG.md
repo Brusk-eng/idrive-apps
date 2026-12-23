@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+On iDrive 8, the two checkboxes that do not work there are gone: **Hide
+BMW's turn box** and **Keep HUD map over BMW's pop-ups**. The move buttons
+are greyed when the HUD map has no room to move, as at 100%.
+
 ## 0.11.2
 
 On iDrive 8, the page is in the head unit's display language.

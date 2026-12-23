@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+On iDrive 8, the HUD map fills its area. On M cars a dark strip was left
+around it, and the map was smaller than its size setting.
+
 ## 0.20.3
 
 On iDrive 8, the HUD map can fill the whole width of the HUD's map area.
