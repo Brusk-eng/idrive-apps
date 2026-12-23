@@ -122,7 +122,7 @@ var REDIRECT = [CONF_STOCK, CONF_RUN];
 var RECORD = 3;
 /* The record version of a plan with an aa-layouts line: releases before
  * 0.20.5, whose library refuses the line and with it the plan, arm nothing
- * of it (v 6 is the line without the 1280x720 stream, 0.18.0 to 0.20.4's). */
+ * of it (v 6 is the line without the 1280x720 stream, 0.18.0 to 0.21.0's). */
 var RECORD_LAYOUTS = 7;
 /* Cinemo's Android Auto library, which the plan's aa-layouts line is
  * located in (PATCH.md "Android Auto's cluster map layouts"), and the files

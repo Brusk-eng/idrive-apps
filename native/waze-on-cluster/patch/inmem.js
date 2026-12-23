@@ -138,7 +138,7 @@ function writeWhole(file, data, mode, sync) {
  * carplay plan with a cp-view line; v 5 for one releases before 0.18.0 must
  * not arm: a carplay plan with a cp-layouts line; v 6 for one releases
  * before 0.18.0 must not arm: an aapd plan with an aa-layouts line; v 7 for
- * one releases before 0.20.5 must not arm: that line with a second stream),
+ * one releases before 0.21.1 must not arm: that line with a second stream),
  * or null. */
 function readRecord(name) {
     var r = null;
@@ -475,7 +475,7 @@ var LAYOUTS_NUMS = 27;
 /* An aa-layouts line's numbers after its three paths and the library's
  * build-id: the map's geometry (14), cinemo_aa_layouts_locate.js LIB_FACTS
  * (6) and AAPD_FACTS (7), and the second stream (2). Releases 0.18.0 to
- * 0.20.4 wrote AA_LAYOUTS_ONE of them: one stream, no OnVideoConfig. */
+ * 0.21.0 wrote AA_LAYOUTS_ONE of them: one stream, no OnVideoConfig. */
 var AA_LAYOUTS_NUMS = 29, AA_LAYOUTS_ONE = 26;
 /* A plan's edits ([{name, va, stock, patched}]), redirects ([[from, to]]),
  * cp-view line ({ conf, state, build }, or null), cp-layouts line

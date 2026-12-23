@@ -162,7 +162,7 @@ struct layouts_plan {
  * of Cinemo's Android Auto library, and AAL_NUMS numbers (AG_ the map's
  * geometry, AF_ the facts located in the library and in aapd). */
 #define AAL_NUMS 29
-#define AAL_ONE 26   /* releases 0.18.0 to 0.20.4: one stream, no OnVideoConfig */
+#define AAL_ONE 26   /* releases 0.18.0 to 0.21.0: one stream, no OnVideoConfig */
 enum { AG_SW, AG_SH, AG_UX, AG_UY, AG_UW, AG_UH, AG_FX, AG_FY, AG_FW, AG_FH, AG_CX, AG_CY, AG_CW, AG_CH,
        AF_CALLBACKS, AF_GETDISPLAY, AF_RELEASE, AF_MARGINS, AF_CONTENT, AF_STABLE,
        AF_DISPLAY, AF_CORE, AF_END, AF_VIDEO, AF_READY, AF_UICONFIG, AF_CONFIG, AG_SW2, AG_SH2 };
@@ -3057,9 +3057,9 @@ static void kf_init(void) {
  *     refused sessions the layouts are off for the rest of aapd's run, and
  *     aa.session says so ("off <why>"). Nothing is retried in a loop;
  *   - aa.session says off from the constructor on until a session's areas
- *     (aal_init), between sessions (aal_ended), and whenever the hook turns off. The run folder is
- *     there before aapd starts (the boot step makes it): one aapd cannot
- *     watch is said once, and aapd keeps the plan's stream at woc/map.
+ *     (aal_init), between sessions (aal_ended), and whenever the hook turns
+ *     off. The run folder is there before aapd starts (the boot step makes
+ *     it): one aapd cannot watch is said once, and aapd keeps the plan's stream at woc/map.
  *
  * Areas: woc/map's (index 0) is the line's UI, safe area and crop (the
  * render's rect); woc/panel's (1), in the 1920x1080 stream only, its top

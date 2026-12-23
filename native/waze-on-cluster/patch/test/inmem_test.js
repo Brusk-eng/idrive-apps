@@ -376,7 +376,7 @@ test('an aa-layouts line: read with its numbers, once; malformed ones refuse the
     const p = inmem.parsePlan(head + line + 'end 1\n');
     assert(!p.err && p.aaLayouts && p.aaLayouts.run === '/run/l' && p.aaLayouts.build === '523deb44' && p.aaLayouts.nums.length === 29 && p.aaLayouts.nums[0] === 31, JSON.stringify(p));
     assert.strictEqual(inmem.parsePlan(head + 'end 1\n').aaLayouts, null);
-    /* releases 0.18.0 to 0.20.4: one stream */
+    /* releases 0.18.0 to 0.21.0: one stream */
     assert.strictEqual(inmem.parsePlan(head + line.replace(' 1f 1f 1f\n', '\n') + 'end 1\n').aaLayouts.nums.length, 26);
     [line.replace(' 1f\n', '\n'), line.replace('/run/l ', 'run/l '), line.replace('523deb44', '523XX'), line + line].forEach((l) => {
         assert(inmem.parsePlan(head + l + 'end 1\n').err, l);

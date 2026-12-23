@@ -2369,9 +2369,9 @@ changed where a fact is anchored; iDrive 8's library (`945c30d1…`) is
 refused. Without the line (the library missing or not located, aapd's
 listener not located: why in the plan's summary, `layouts`, and the
 record's) the plan and the copy are as above: the 1280x720 stream and one
-layout. A plan with the line is record v 7, which releases before 0.20.5
+layout. A plan with the line is record v 7, which releases before 0.21.1
 do not read: their library would refuse the line, and with it the whole
-plan. Releases 0.18.0 to 0.20.4 wrote the line without `OnVideoConfig`'s
+plan. Releases 0.18.0 to 0.21.0 wrote the line without `OnVideoConfig`'s
 slot and the second stream, as record v 6; such a plan is still applied, with
 its one stream, until the next one is made. The library is not one of the record's inputs: a firmware update that
 replaced it but not aapd leaves a line naming the old build, which the hook

@@ -783,7 +783,7 @@ mod tests {
         let edits = plan_edits(&format!("{}{}end 1\n", head, lay)).expect("a plan with the line");
         assert_eq!(edits.len(), 1);
         let one = lay.replace(" 1f 1f 1f\n", "\n");
-        assert_eq!(plan_edits(&format!("{}{}end 1\n", head, one)).map(|e| e.len()), Some(1), "one stream (0.18.0 to 0.20.4)");
+        assert_eq!(plan_edits(&format!("{}{}end 1\n", head, one)).map(|e| e.len()), Some(1), "one stream (0.18.0 to 0.21.0)");
         for bad in [
             format!("{}{}{}end 1\n", head, lay, lay),
             format!("{}{}end 1\n", head, lay.replace("/run/l ", "run/l ")),

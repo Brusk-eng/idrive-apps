@@ -691,7 +691,7 @@ out=$(arun "$W/pa" 700 "100:ready" "400:end")
 stream 1920 1080
 off the phone's session ended
 end" ] && ok "aa layouts: the session over: the session file says so" || bad "aa layouts session end: $(cat "$AW/run/aa.session" "$W/err")"
-# a plan of 0.18.0 to 0.20.4: one stream, no OnVideoConfig
+# a plan of 0.18.0 to 0.21.0: one stream, no OnVideoConfig
 areset
 aplan "$W/pa1" "" "" ""
 out=$(arun "$W/pa1" 700 "100:ready" "300:req=select 2 1")

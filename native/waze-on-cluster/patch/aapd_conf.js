@@ -333,7 +333,7 @@ function setNumbers(text, spans, w) {
  * DENSITIES and CARDS, else null: fps CLUSTER_FPS, or null for the edit
  * earlier releases wrote or a file without a FRAME_RATE, which keep the
  * original's frame rate; wide for the 1920x1080 stream (releases 0.18.0 to
- * 0.20.4 listed no NARROW after it). */
+ * 0.21.0 listed no NARROW after it). */
 function edited(orig, cur) {
     var lc = layout(cur);
     if (lc.err) return null;
