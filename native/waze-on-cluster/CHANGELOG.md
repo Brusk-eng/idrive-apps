@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.20.2
+
 **Save logs** shows what uses the head unit's processor and memory:
 
 - `processes.txt` lists every app and process with its CPU and memory at
