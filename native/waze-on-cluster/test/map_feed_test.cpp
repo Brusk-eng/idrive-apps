@@ -1568,10 +1568,11 @@ static void renderer_hud_resized()
 
 /* iDrive 8 (the hello's backend id8): the HUD map alone, from the HUD's
  * part of the cluster display (612x352); on the 353x203 HUD its default size
- * is the widest, 85 % of the HUD's width, which the status says. The status
+ * is 85 % of the HUD's width and its widest all of it, which the status says. The status
  * as the app reads it there: the cluster's part the cluster's own map
  * (native, the turn box not held), the HUD's part the HUD feed's, and no
- * layer on the cluster. iDrive 7's status says no default size. */
+ * layer on the cluster. iDrive 7's status says no default size and 85 % as
+ * the widest. */
 static void idrive8_hud()
 {
     auto run = [](OldRenderer &r, const std::function<void(int64_t)> &poll) {
@@ -1605,7 +1606,9 @@ static void idrive8_hud()
         ok("iDrive 8's HUD: by default 85 % of its width, centred",
            field(op, "target") == "hud" && field(op, "w") == "300" && field(op, "h") == "172" && field(op, "x") == "26" &&
                field(op, "y") == "15");
-        ok("iDrive 8's HUD: the status says its default is 85 %", feed.status("d", "").hud_standard_pct == 85);
+        const FeedStatus st = feed.status("d", "");
+        ok("iDrive 8's HUD: the status says its default is 85 % and its widest 100 %",
+           st.hud_standard_pct == 85 && st.hud_max_pct == 100);
     }
     {
         OldRenderer r;
@@ -1626,6 +1629,14 @@ static void idrive8_hud()
             return o.find("\"layer\"") != std::string::npos && field(o, "target") == "map";
         });
         ok("iDrive 8, the HUD on: no layer on the cluster", !on_map && field(r.layer_op(), "target") == "hud");
+        feeds.set_hud_width(50);
+        run(r, [&](int64_t now) { feeds.poll(now); });
+        feeds.set_hud_width(100);
+        run(r, [&](int64_t now) { feeds.poll(now); });
+        /* the scaler's sizes are multiples of 4 */
+        ok("iDrive 8, 100 %: the whole HUD, not held to iDrive 7's widest",
+           field(r.layer_op(), "w") == "352" && field(r.layer_op(), "h") == "200" &&
+               feeds.status("decode", "").hud_width_pct == 100);
         feeds.set_hud(false);
         run(r, [&](int64_t now) { feeds.poll(now); });
         st = feeds.status("decode", "");
@@ -1638,10 +1649,11 @@ static void idrive8_hud()
         fc.target = "hud";
         MapFeed feed(fc);
         FeedStatus st = feed.status("d", "");
-        const unsigned away = st.hud_standard_pct;
+        const unsigned away = st.hud_standard_pct, away_max = st.hud_max_pct;
         native_cluster(&st, false);
         ok("iDrive 8 without a stream: waiting", st.reason == "Waiting for the phone");
-        ok("iDrive 8, the renderer not connected: the HUD's default still its widest", away == 0 && st.hud_standard_pct == 85);
+        ok("iDrive 8, the renderer not connected: the HUD's default and widest still said",
+           away == 0 && away_max == 0 && st.hud_standard_pct == 85 && st.hud_max_pct == 100);
     }
     {
         OldRenderer r;
@@ -1654,7 +1666,9 @@ static void idrive8_hud()
         MapFeed feed(fc);
         feed.set_stream(true, false, Picture::Shown);
         run(r, [&](int64_t now) { feed.poll(now); });
-        ok("iDrive 7's HUD: the status says no default size", feed.status("d", "").hud_standard_pct == 0);
+        const FeedStatus st = feed.status("d", "");
+        ok("iDrive 7's HUD: the status says no default size, and 85 % as the widest",
+           st.hud_standard_pct == 0 && st.hud_max_pct == 85);
     }
 }
 

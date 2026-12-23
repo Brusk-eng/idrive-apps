@@ -128,7 +128,8 @@ See the [iDrive 7 screenshots and controller recording](https://github.com/rober
   aside while BMW's pop-ups and lists show on the HUD (calls, Traffic
   Camera Information, the media source list). Ticked, it
   stays. Unavailable on iDrive 8.
-- **Size** adjusts the map width from 30% to 85% of the HUD in steps of 5%.
+- **Size** adjusts the map width in steps of 5%: from 30% to 85% of the HUD on
+  iDrive 7, from 45% to 100% on iDrive 8.
 - **Move left**, **Move right**, **Move up** and **Move down** shift the
   map by 10 pixels per press. **Centre** resets its position and keeps
   the size you chose.

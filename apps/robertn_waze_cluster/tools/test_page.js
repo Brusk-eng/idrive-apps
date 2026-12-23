@@ -1284,14 +1284,14 @@ async function mainId8() {
             assert.strictEqual(byName[name].visible, false, name);
         }
         await until('Size slider enabled at Standard', () => size.enabled === true && size.cells['0:TextDescription'] === 'Size: Standard' &&
-            size.cells['0:Value'] === HUD_SIZE_STEPS);
+            size.cells['0:Value'] === 8);
         size.turn(-1);
         await until('slider step saved', () => patch.received.some((m) => m.cmd === 'hud-size') && render.hudWidth === 80);
         byName.wocHudRight.press();
         await until('moved right', () => render.hudX === 10);
         assert(keep.enabled === false && guide.enabled === false && guide.selected === false,
             'Keep HUD map over BMW\'s pop-ups and Hide BMW\'s turn box unavailable');
-        console.log('ok   iDrive 8: Size from Standard (the widest step) and Position act; Keep over pop-ups and the turn box greyed');
+        console.log('ok   iDrive 8: Size from Standard (85 %) and Position act; Keep over pop-ups and the turn box greyed');
         await sleep(400);
         showOn.pick(0);
         await until('the HUD off again', () => render.hud === 0 && render.cluster === 1 && showOn.shown() === 'Show on: Cluster' &&
