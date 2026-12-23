@@ -65,7 +65,9 @@ const ROW_CHARS = 90;
 const PRESS_DEDUPE_MS = 400;
 const HIDE_SETTLE_MS = 800;
 const LANG_INIT_WAIT_MS = 150;
+/* The HMI's context, by the instance of the CID. */
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
+const HMI_CONTEXT_ID8 = ['de.bmw.infotainment.hmi.hmicontext2.HMIContext2', '1'];
 const { t } = i18n;
 const QR_DIR = path.join(fs.existsSync('/dev/shm') ? '/dev/shm' : os.tmpdir(),
     `robertn_waze_cluster_qr_${typeof process.getuid === 'function' ? process.getuid() : 'x'}`);
@@ -317,7 +319,7 @@ class WazeClusterApp extends OnlineApp {
      * start. */
     _setupLanguage() {
         logger.info(`languages: en ${i18n.codes().join(' ')}`);
-        const [iface, instance] = HMI_CONTEXT;
+        const [iface, instance] = this._id8() ? HMI_CONTEXT_ID8 : HMI_CONTEXT;
         let proxy;
         return Promise.resolve()
             .then(() => someipBuilders.buildTypedProxy(iface, instance))

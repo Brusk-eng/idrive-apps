@@ -331,10 +331,13 @@ at 48,58 in 1920×900). It stays fixed through Check Control layout
 changes, so the map may be off centre. The mid display uses 800×460 at
 560,150 in 1920×720. Other sizes and Android Auto guidance are excluded.
 **Size** defaults to 85% of the HUD width and goes up to all of it.
-**Position** moves the map. The cluster sizes the HUD's map box by the HUD
-the car has and lowers it in some views: 353×203 becomes 353×173 on one of
-them (cluster firmware, `InputContentResolutionsSystem`). The default, 172 px
-high, is as high as the lower box, a wider map higher.
+**Position** moves the map. The scene is 353×203, the HUD's map box on the
+HUD High 3.5. Other HUDs have other boxes (cluster firmware,
+`InputContentResolutionsSystem`): High 4 353×243, C HUD 2 374×240, Mid 1.6
+253×132, Rolls-Royce 353×173. On cars with a flag set in the cluster's
+vehicle data, High 3.5 has 353×173 and High 4 353×199. The cluster copies
+the scene 1:1 and cuts off what is outside the box. While a Check Control
+message shows on the HUD, it hides the bottom 75 rows on High 3.5 and High 4.
 BMW retains control of the turn box and pop-ups. Check their visibility
 and the actual HUD framing in the car before relying on this feature.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+On iDrive 8, the page is in the head unit's display language.
+
 ## 0.11.1
 
 On iDrive 8, the HUD map can be made bigger: **Size** goes from 45% to 100%.
