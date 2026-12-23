@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**Save logs** shows what uses the head unit's processor and memory:
+
+- `processes.txt` lists every app and process with its CPU and memory at
+  that moment.
+- The journal's 30-second lines name the app or service of the 12 busiest
+  processes, with their memory.
+
 ## 0.20.1
 
 Uses less of the head unit's processor during wireless CarPlay and Android
