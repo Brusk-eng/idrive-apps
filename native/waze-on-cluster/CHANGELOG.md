@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.21.0
+
 Other tools and apps can read the map's pictures as Maps on cluster decodes
 them, so none has to decode the stream again. Nothing changes for those
 that don't.
