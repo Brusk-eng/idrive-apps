@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+On iDrive 8, the HUD map can be made bigger: **Size** goes from 45% to 100%.
+Update both parts of Maps on cluster to use it.
+
 ## 0.11.0
 
 Resize the turn card over the iDrive 7 map from 75% to 150%. Without

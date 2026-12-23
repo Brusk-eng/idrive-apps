@@ -306,7 +306,7 @@ end does not come while its page is in the background.
 **Where the map shows.** The app's **Show on** sets the cluster, the HUD,
 both or neither (**Off**), at once. On the HUD the frames are scaled on the
 head unit to the size shown (**Size**, 30 % to 85 % of the HUD's width, or
-Standard, about 57 %), moved by **Position**, the corners rounded and a
+Standard, about 57 %; 45 % to 100 % and 85 % on iDrive 8), moved by **Position**, the corners rounded and a
 night map's background made black, which the HUD shows as nothing. With
 both, the HUD gets up to half the upload budget, only what it uses. The
 HUD map steps aside while BMW's HUD lists and pop-ups show (never for route guidance),
@@ -330,7 +330,11 @@ display crop covers the standard, M road and sport safe areas (1376×790
 at 48,58 in 1920×900). It stays fixed through Check Control layout
 changes, so the map may be off centre. The mid display uses 800×460 at
 560,150 in 1920×720. Other sizes and Android Auto guidance are excluded.
-**Size** defaults to 85% of the HUD width. **Position** moves the map.
+**Size** defaults to 85% of the HUD width and goes up to all of it.
+**Position** moves the map. The cluster sizes the HUD's map box by the HUD
+the car has and lowers it in some views: 353×203 becomes 353×173 on one of
+them (cluster firmware, `InputContentResolutionsSystem`). The default, 172 px
+high, is as high as the lower box, a wider map higher.
 BMW retains control of the turn box and pop-ups. Check their visibility
 and the actual HUD framing in the car before relying on this feature.
 

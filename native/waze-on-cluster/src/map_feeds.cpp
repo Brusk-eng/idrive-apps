@@ -14,8 +14,6 @@ MapFeeds::MapFeeds(const FeedConfig &base, bool cluster, bool hud, unsigned hud_
       frame_h_(base.video.h)
 {
     base_.target = "map";
-    if (base_.hud_width_pct > kHudMaxPct)
-        base_.hud_width_pct = kHudMaxPct;
     follow();
 }
 
@@ -109,8 +107,6 @@ void MapFeeds::set_picture_coming(bool coming)
 
 void MapFeeds::set_hud_width(unsigned pct)
 {
-    if (pct > kHudMaxPct)
-        pct = kHudMaxPct;
     base_.hud_width_pct = pct;
     if (hud_)
         hud_->set_hud_width(pct);
@@ -338,12 +334,14 @@ FeedStatus MapFeeds::status(const std::string &decode, const std::string &stream
         const FeedStatus h = hud_->status(decode, stream);
         s.hud_state = h.disabled ? "disabled" : h.state;
         s.hud_standard_pct = h.hud_standard_pct;
+        s.hud_max_pct = h.hud_max_pct;
         if (!cluster_) {
             s.upload_cap_kb = h.upload_cap_kb;
             s.upload_reason = h.upload_reason;
         }
     }
-    s.hud_width_pct = base_.hud_width_pct;
+    /* as shown: held to the widest once the renderer says it */
+    s.hud_width_pct = s.hud_max_pct && base_.hud_width_pct > s.hud_max_pct ? s.hud_max_pct : base_.hud_width_pct;
     s.hud_keep_shown = base_.hud_keep_shown;
     s.hud_offset_x = hud_ ? hud_->hud_offset_x() : base_.hud_offset_x;
     s.hud_offset_y = hud_ ? hud_->hud_offset_y() : base_.hud_offset_y;
