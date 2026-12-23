@@ -40,7 +40,7 @@
 # layouts-catalogue.txt, layouts-carplay.session, layouts-carplay.active,
 # layouts-aa.session, layouts-aa.active: the cluster map layouts patchd
 # compiled and what carplay's and aapd's sessions took,
-# patchd-logs.json: patchd's carplay, marker, AVB and audio lines, its
+# patchd-logs.json: patchd's carplay, marker and AVB lines, its
 # DLT reader's health and its map layouts (with the refused ones and the
 # last runtime registration's outcome), and incidents.txt: the tools' INCIDENT lines with the
 # boots and this export, oldest first (logs_extra.js).
