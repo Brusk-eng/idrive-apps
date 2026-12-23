@@ -308,7 +308,7 @@ pub fn inmem_target(name: &str) -> InmemTarget {
     }
 }
 
-/// readRecord: v 1, 2, 3, 4, 5 or 6
+/// readRecord: v 1 to 7
 pub fn inmem_read_record(name: &str) -> Option<Json> {
     let r = Json::parse(&utf8(&read_file(&inmem_target(name).record).ok()?))?;
     if !r.object_like() || !(r.get("v").num_is(1.0) || r.get("v").num_is(2.0) || r.get("v").num_is(3.0) || r.get("v").num_is(4.0) || r.get("v").num_is(5.0) || r.get("v").num_is(6.0) || r.get("v").num_is(7.0)) {

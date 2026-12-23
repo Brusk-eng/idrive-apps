@@ -21,7 +21,7 @@
  *     areas not declared, a missing or garbled file) there is no layout:
  *     nothing is served or asked for, and the stream is decoded as it
  *     always was. For Android Auto, with its file saying off (aapd's plan
- *     has the aa-layouts line, its hook off or no session yet),
+ *     has the aa-layouts line, its hook off or no session),
  *     aa_fallback_session: woc/map alone, never asked for; without the file
  *     (stock aapd, whose 1920x1080 is BMW's own geometry, or a plan
  *     without the line) no layout;

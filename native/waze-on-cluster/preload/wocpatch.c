@@ -3057,7 +3057,7 @@ static void kf_init(void) {
  *     refused sessions the layouts are off for the rest of aapd's run, and
  *     aa.session says so ("off <why>"). Nothing is retried in a loop;
  *   - aa.session says off from the constructor on until a session's areas
- *     (aal_init), and again whenever the hook turns off. The run folder is
+ *     (aal_init), between sessions (aal_ended), and whenever the hook turns off. The run folder is
  *     there before aapd starts (the boot step makes it): one aapd cannot
  *     watch is said once, and aapd keeps the plan's stream at woc/map.
  *
@@ -3188,8 +3188,8 @@ static void aal_session_write(const char *text, size_t len) {
     unlock(&aal_file_lock);
 }
 
-/* aa.session saying off and why (from aapd's start until a session's areas
- * are written, and whenever the hook is off). */
+/* aa.session saying off and why (while no session's areas are written, and
+ * whenever the hook is off). */
 static void aal_session_said_off(const char *why) {
     char t[340];
     int l = snprintf(t, sizeof t, "woclayoutsession 1\npid %ld\nstream %u %u\noff %s\nend\n", (long)getpid(), aal.n[AG_SW], aal.n[AG_SH], why);

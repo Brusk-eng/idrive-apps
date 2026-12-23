@@ -2333,8 +2333,9 @@ The cluster map's layouts (`woc/map`, `woc/panel` and those apps and tools
 register in the catalogue, `/var/opt/waze-on-cluster/layouts`: `woclayouts
 1`, `gen <16 hex>`, lines `layout <owner>/<name> <w> <h> <safe w> <safe h>
 <safe x> <safe y>`, `end`; a file missing or not whole means the built-ins
-alone) are, on Android Auto, sets of margins and insets inside one 1920x1080
-cluster stream: the phone draws its UI in the stream less the margins, and
+alone) are, on Android Auto, sets of margins and insets inside one cluster
+stream, 1920x1080 or, for a phone that does not take it, 1280x720 ("The
+geometry"): the phone draws its UI in the stream less the margins, and
 keeps its own UI (the turn card) inside the content insets. The stream's
 size is fixed for a session; Cinemo's display can change the margins and
 insets during it, which the phone takes without a reconnect (it redraws in

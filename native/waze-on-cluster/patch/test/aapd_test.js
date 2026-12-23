@@ -450,7 +450,7 @@ if (selected('patcher')) (function patcherTests() {
             /* the copy releases 0.18.0 to 0.20.4 made: the 1920x1080 stream alone */
             w = w.replace(', "WOC_720P"', '').replace(/, "WOC_720P": \{[^}]*\}/, '');
             e = conf.edited(origText, w);
-            if (w.indexOf('WOC_720P') >= 0 || !e || e.dpi !== d || e.card !== cd || e.wide !== true || one.CODEC_DEFINITION.WOC_720P.REPORTED_SCREEN_DENSITY !== d) every = false;
+            if (w.indexOf('WOC_720P') >= 0 || !conf.edited(w, w) || conf.stockOriginal(w) !== origText || !e || e.dpi !== d || e.card !== cd || e.wide !== true || one.CODEC_DEFINITION.WOC_720P.REPORTED_SCREEN_DENSITY !== d) every = false;
         });
     });
     ok('every density and card in the 1920x1080 stream is recognised as such, with the 1280x720 one after it and without; neither taken for an original', every);

@@ -618,9 +618,9 @@ another):
   geometry) no layout is taken.
 
 CarPlay's and Android Auto's layouts are kept apart: each picture takes the
-layout of the projection whose stream is its sequence's size (1920x720 or
-1920x1080); a stream of another size (1088x480, 1280x720) is decoded as it
-always was.
+layout of the projection whose session's stream is its sequence's size
+(1920x720; 1920x1080 or 1280x720); a stream of another size (1088x480) is
+decoded as it always was.
 
 The control socket's `{"cmd":"layout","id":"woc/panel"}` asks for a layout
 over the host's until the next `layout` command (an empty `id` gives it
