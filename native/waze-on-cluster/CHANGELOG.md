@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Uses less of the head unit's processor during wireless CarPlay and Android
+Auto: Maps on cluster reads the head unit's diagnostic log only while you
+run **Start capture**.
+
 ## 0.20.0
 
 The turn card also shows on a map inside another app's cluster design,

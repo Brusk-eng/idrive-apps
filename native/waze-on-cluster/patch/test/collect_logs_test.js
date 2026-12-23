@@ -523,7 +523,6 @@ function wholeExport() {
     fs.writeFileSync(server, "var net = require('net'), mode = process.argv[3];\n" +
         "net.createServer(function (c) { c.on('data', function () { if (mode === 'hang') return; c.end(JSON.stringify({ ev: 'logs', now: 1, " +
         "carplay: [{ t: 1, msg: 'DLT CarPlay session with Alex\\'s iPhone (4e:56:8d:d6:ba:f4)', marker: true }], markers: [], avb: [], " +
-        "audio: { lines: 1, kept: [{ t: 2, msg: '2026/11/14 21:00:02.000000 9 000 MGHS ACP CCLG log warn V 1 [### Lost packets 5-9 (+5, 5 total) from 203.0.113.77]' }] }, " +
         "dlt: { state: 'receiving' }, patchd: ['[t] vin WBA5R1C50KAB12345'] }) + '\\n'); }); }).listen(process.argv[2]);\n");
     function serve(mode) {
         try { fs.unlinkSync(sock); } catch (e) { /* none */ }
@@ -561,7 +560,6 @@ function wholeExport() {
     assert(/ cpu=carplay\/812:142\.0\/0\.8\[815:31\.0\/0\.2\] aapd\/-\n$/.test(f['samples.log']), f['samples.log']);
     assert(/# session carplay: p2p-wfd0-0 \(3 sockets\)/.test(f['samples.log.1']), f['samples.log.1']);
     var pl = JSON.parse(f['patchd-logs.json']);
-    assert(/Lost packets 5-9 \(\+5, 5 total\) from <IP-[0-9a-f]{6}>/.test(pl.audio.kept[0].msg), f['patchd-logs.json']);
     assert(pl.ev === 'logs' && pl.dlt.state === 'receiving' && /CarPlay session with <DEVICE> \(<MAC-[0-9a-f]{6}>\)/.test(pl.carplay[0].msg), f['patchd-logs.json']);
     assert(/^2026-11-14 19:40:00\.000 -- boot 5e5e5e5e\n2026-11-14 20:59:00\.500 -- boot 99ffee00\n2026-11-14 21:04:59\.900 waze-on-cluster: W INCIDENT peer <MAC-[0-9a-f]{6}> gone\n2026-11-14 21:05:00\.100 cluster-render: W INCIDENT map lost for <VIN>\n\S+ \S+ -- this export\n$/m
         .test(f['incidents.txt'].split('\n').slice(1).join('\n')), f['incidents.txt']);
