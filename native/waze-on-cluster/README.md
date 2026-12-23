@@ -592,12 +592,16 @@ map (`src/layout_state.h`):
 
 On Android Auto (aapd's plan with an `aa-layouts` line, PATCH.md
 "Android Auto's cluster map layouts") the phone's cluster stream is one
-1920x1080 picture, each layout a set of margins and insets in it:
+1920x1080 picture, each layout a set of margins and insets in it. On
+2.4 GHz Wi-Fi the phone takes no 1920x1080 stream but the 1280x720 one the
+car offers after it: the same map, and only the layouts that fit 1280x720
+(without `woc/panel`; the map stays at `woc/map` for a host that asks for
+another):
 
 - `/run/waze-on-cluster/layouts/aa.session` (aapd writes it at each
   session's start) has the same lines (aapd's process id among them, the
   file taken only while that process runs as aapd) and `stream 1920
-  1080`. `woc/map`'s
+  1080` or `stream 1280 720`. `woc/map`'s
   rect is the part of the phone's 1280x564 (or, with the turn card hidden,
   1280x720) UI the map is cut from, made at 1088x480 as from the 1280x720
   stream; the panel is the stream's top 1920x720.
@@ -609,15 +613,14 @@ On Android Auto (aapd's plan with an `aa-layouts` line, PATCH.md
   (aapd starts each session at `woc/map` and tells the render so) and on
   each change. A notice that comes after a session's file was written but
   before the render read it counts for that session.
-- While `aa.session` says `off` (aapd's hook off, or before its first
-  session) the 1920x1080 stream is served as `woc/map`, at `src_crop`'s
+- While `aa.session` says `off` (aapd's hook off, or no session) the 1920x1080 stream is served as `woc/map`, at `src_crop`'s
   rect. Without the file (a stock aapd's 1920x1080 stream, BMW's own
   geometry) no layout is taken.
 
 CarPlay's and Android Auto's layouts are kept apart: each picture takes the
-layout of the projection whose stream is its sequence's size (1920x720 or
-1920x1080); a stream of another size (1088x480, 1280x720) is decoded as it
-always was.
+layout of the projection whose session's stream is its sequence's size
+(1920x720; 1920x1080 or 1280x720); a stream of another size (1088x480) is
+decoded as it always was.
 
 The control socket's `{"cmd":"layout","id":"woc/panel"}` asks for a layout
 over the host's until the next `layout` command (an empty `id` gives it
