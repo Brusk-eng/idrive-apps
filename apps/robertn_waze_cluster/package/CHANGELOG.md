@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.1
+
 On iDrive 8, the HUD map can be made bigger: **Size** goes from 45% to 100%.
 Update both parts of Maps on cluster to use it.
 

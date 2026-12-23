@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.20.3
+
 On iDrive 8, the HUD map can fill the whole width of the HUD's map area.
 Its standard size stays 85%.
 
