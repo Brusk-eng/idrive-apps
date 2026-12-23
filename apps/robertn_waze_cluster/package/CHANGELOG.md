@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.2
+
 On iDrive 8, the page is in the head unit's display language.
 
 ## 0.11.1
