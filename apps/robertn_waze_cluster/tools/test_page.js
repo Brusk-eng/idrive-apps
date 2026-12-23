@@ -1319,6 +1319,14 @@ async function mainId8() {
         await until('Hmi8 drops the expired QR code', () => byName.wocLogsPreview.cells['0:Graphic'] === 'preview-logs.png' &&
             !rhmi.handles.has(file) && !fs.existsSync(file));
         console.log('ok   iDrive 8: square Logs QR appears in Graphic and clears when the hotspot goes away');
+
+        assert.deepStrictEqual(hmiContexts, ['de.bmw.infotainment.hmi.hmicontext2.HMIContext2 1'], 'HMIContext2 1 followed');
+        const [iface, instance] = hmiContexts[0].split(' ');
+        const access = JSON.parse(fs.readFileSync(path.join(__dirname, '../package/manifest.json'), 'utf8')).proxies[iface];
+        assert(access && access.instances.includes(instance) && access.attributes.currentDisplayLanguage === 'rs', 'manifest.json allows it');
+        displayLanguage('RUSSISCH');
+        await until('Russian', () => byName.wocHeadGeneral.cells['0:Text'] === 'Общее' && byName.wocHudLeft.cells['0:Text'] === 'Сдвинуть влево');
+        console.log('ok   iDrive 8: the display language from its own HMI context');
     } finally {
         await lserver.close();
         await render.close();
