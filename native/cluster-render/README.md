@@ -377,7 +377,7 @@ pack: n=12 ... pool_mean=4100 pool_p95=5200 pool_max=6020
 
 | Step | What it times |
 |---|---|
-| `take` | copying a frame into the layer, without video tiles rounding its levels on the way (one pass): out of the client's message when it arrives, or out of its shared slot when the layer stages it. A slot the tiles are coded from is copied only once the exact picture was written |
+| `take` | copying a frame into the layer, without video tiles rounding its levels on the way (one pass): out of the client's message or shared slot when it arrives. With `map_updates` and two or more slots the slot is held and copied when the layer stages it; one the tiles are coded from is copied only on attach, on becoming a composite's source, or after a whole exact write |
 | `tiles` | comparing the frame with what the buffer holds, 64x64 tile by tile, and planning the write (whole, rects, quiet tiles); also the packed picture's comparison and held tiles' check |
 | `trim` | narrowing a map's planned rects to the bytes that differ (`map_updates`) |
 | `pack` | finding and coding the tiles that changed, on the loop thread; or packing 4x4 blocks: the picture's on the loop thread and two helpers, or with `always_packed` finding the blocks that changed and packing those; `pool_…` is the CPU time of every packing thread together |
