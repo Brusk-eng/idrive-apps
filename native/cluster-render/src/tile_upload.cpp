@@ -46,15 +46,11 @@ static void tile_rects(uint32_t w, uint32_t h, uint32_t across, uint32_t t, uint
 size_t TileUpload::mark(const std::vector<PixelRect> &rects, const uint8_t *was, const uint8_t *now,
                         unsigned level_bits, uint32_t threshold)
 {
+    /* The tiles in the rectangles: luma and chroma ones name the same. */
+    stale_.assign(tiles(), 0);
     auto picture = [&](uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1) {
         for (uint32_t ty = y0 / kVideoTile; ty < crk::tiles_down(y1); ty++)
-            for (uint32_t tx = x0 / kVideoTile; tx < crk::tiles_across(x1); tx++) {
-                const uint32_t t = ty * across_ + tx;
-                PixelRect parts[3];
-                tile_rects(w_, h_, across_, t, 1, parts);
-                for (int p = 0; p < 3 && !changed_[t]; p++)
-                    changed_[t] = crk::max_abs_diff(was, now, w_, parts[p], level_bits, threshold) > threshold;
-            }
+            std::fill(&stale_[ty * across_ + x0 / kVideoTile], &stale_[ty * across_] + crk::tiles_across(x1), 1);
     };
     for (const PixelRect &r : rects) {
         if (r.y < h_)
@@ -66,6 +62,14 @@ size_t TileUpload::mark(const std::vector<PixelRect> &rects, const uint8_t *was,
             if (r.x + r.w > cw)
                 picture(2 * (std::max(r.x, cw) - cw), y0, 2 * (r.x + r.w - cw), y1);
         }
+    }
+    for (uint32_t t = 0; t < tiles(); t++) {
+        if (!stale_[t])
+            continue;
+        PixelRect parts[3];
+        tile_rects(w_, h_, across_, t, 1, parts);
+        for (int p = 0; p < 3 && !changed_[t]; p++)
+            changed_[t] = crk::max_abs_diff(was, now, w_, parts[p], level_bits, threshold) > threshold;
     }
     return (size_t)std::count(changed_.begin(), changed_.end(), 1);
 }
