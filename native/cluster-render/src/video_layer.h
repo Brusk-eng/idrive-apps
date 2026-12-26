@@ -132,11 +132,13 @@ public:
     static const char *size_error(uint32_t w, uint32_t h);
     size_t frame_bytes() const { return atlas_bytes_; }
 
-    /* A frame's atlas, frame_bytes() long; without tiles its levels are
-     * rounded on the way in. With a shared slot the mapping stays live until the frame
-     * is copied for use or superseded. */
-    void offer(const uint8_t *atlas, int64_t now_ms, std::shared_ptr<uint32_t> slot = {});
-    ~VideoLayer() override { release_slot(); }
+    /* A frame's atlas, frame_bytes() long, copied; without tiles its levels
+     * are rounded on the way in. */
+    void offer(const uint8_t *atlas, int64_t now_ms);
+    /* The same in a client's shared slot, which must not change until the
+     * layer lets go of it: with keep, not before later frames have taken its
+     * place, else once it is copied to be written or superseded. */
+    void offer(std::shared_ptr<const uint8_t> slot, int64_t now_ms, bool keep);
     /* A frame that is the last one offered again, byte for byte: staged,
      * counted and kept live as that frame would be, with nothing to copy and
      * no plan to make unless tiles are due to settle. */
@@ -337,10 +339,14 @@ private:
      * the buffer holds, the reference the next frame is diffed against, and
      * outlives the scene so the next one starts from it. */
     std::vector<uint8_t> front_, shown_, rect_scratch_;
-    std::shared_ptr<uint32_t> slot_;
-    const uint8_t *shared_frame_ = nullptr;
-    void release_slot();
+    /* The newest frame while it is in a client's slot, in place of front_,
+     * and whether it may stay there past its write. */
+    std::shared_ptr<const uint8_t> slot_;
+    bool keep_slot_ = false;
+    const uint8_t *front() const { return slot_ ? slot_.get() : front_.data(); }
+    /* Copies it into front_. */
     void take_slot();
+    void offered(int64_t now_ms);
     bool front_pending_ = false;
     bool packed_front_ = false;   /* the last packed picture still lives in front_ */
     /* repeated_: front_ waits as a repeat of the picture last staged.
@@ -366,7 +372,12 @@ private:
     bool buffer_stale_ = false, parked_ = false, first_ = false, source_ = false;
     MapUpload map_;
     bool map_banks() const { return !tiles_ && p_.map_updates && p_.w == 1088 && p_.h == 480; }
+    /* What the packed blocks or the texture's tiles were made from. For tiles
+     * it is the frame in kept_ while that is set: one whose every tile unlike
+     * the picture before was coded (marked_all_: marked with no threshold). */
     std::vector<uint8_t> block_src_, packed_;
+    std::shared_ptr<const uint8_t> kept_;
+    bool marked_all_ = false;
     std::vector<uint8_t> block_mask_, block_scratch_;   /* always_packed's blocks to write, packed */
     std::vector<crk::PixelRect> packed_out_;
     /* hidden_: the tiles hidden this tick (hiding_: any is). held_: tiles a

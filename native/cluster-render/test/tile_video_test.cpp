@@ -521,6 +521,140 @@ static void test_levels()
     ok("noise within the rounding writes nothing, for 2 s", p.bytes == at);
 }
 
+/* A client's shared buffer: a slot is free once the layer has let go of it,
+ * and then holds anything but the frame that was there. */
+struct Slots {
+    struct Buffer {
+        std::vector<Bytes> px;
+        std::vector<char> busy;
+    };
+    std::shared_ptr<Buffer> buf = std::make_shared<Buffer>();
+    explicit Slots(size_t n)
+    {
+        buf->px.assign(n, Bytes((size_t)W * H * 3 / 2, 0));
+        buf->busy.assign(n, 0);
+    }
+    size_t held() const { return (size_t)std::count(buf->busy.begin(), buf->busy.end(), 1); }
+    /* False with no slot free. */
+    bool offer(VideoLayer &layer, const Bytes &atlas, int64_t now)
+    {
+        const size_t k = (size_t)(std::find(buf->busy.begin(), buf->busy.end(), 0) - buf->busy.begin());
+        if (k == buf->busy.size())
+            return false;
+        buf->busy[k] = 1;
+        buf->px[k] = atlas;
+        const std::shared_ptr<Buffer> b = buf;
+        layer.offer(std::shared_ptr<const uint8_t>(b->px[k].data(),
+                                                   [b, k](const uint8_t *) {
+                                                       b->busy[k] = 0;
+                                                       std::fill(b->px[k].begin(), b->px[k].end(), 0xa5);
+                                                   }),
+                    now, b->busy.size() > 2);
+        return true;
+    }
+};
+
+/* Frames in a client's slots give what the same frames copied do, write for
+ * write, whatever comes between, and leave the client a slot. */
+static void test_slots(size_t slots, bool always)
+{
+    std::srand(7);
+    std::vector<Bytes> map;
+    for (int i = 0; i < 8; i++)
+        map.push_back(map_picture(W, H, i));
+    Play copied(2000 * 1024, always), shared(2000 * 1024, always);
+    Slots s(slots);
+    FakeGraph other[2];
+    FakeGraph *to[2] = {&copied.g, &shared.g};
+    Play *both[2] = {&copied, &shared};
+    bool same = true, free = true;
+    size_t kept = 0, writes = 0;
+    auto offer = [&](const Bytes &f, bool whole) {
+        copied.layer.offer(f.data(), copied.now);
+        if (whole)
+            shared.layer.offer(f.data(), shared.now);
+        else
+            free = s.offer(shared.layer, f, shared.now) && free;
+    };
+    auto run = [&](int ms) {
+        for (; ms > 0; ms--) {
+            const size_t was = copied.bytes;
+            for (int i = 0; i < 2; i++)
+                both[i]->tick(to[i]);
+            if (copied.bytes == was && shared.bytes == was)
+                continue;
+            writes++;
+            const FakeQuad *a = Play::drawn(to[0]), *b = Play::drawn(to[1]);
+            same = same && copied.bytes == shared.bytes && a && b && a->effect == b->effect && a->uniforms == b->uniforms &&
+                   to[0]->shown.buffers.at(a->textures.at("u_image")).px ==
+                       to[1]->shown.buffers.at(b->textures.at("u_image")).px;
+        }
+    };
+    offer(map[0], false);
+    for (int i = 0; i < 2; i++)
+        both[i]->attach(to[i]);
+    run(50);
+    for (int i = 1; i < 260; i++) {
+        Bytes f = map[(size_t)i % 8];
+        /* A third plain motion, a third with all that can come between, and a
+         * third where a fifth of the picture moves and the rest drifts within
+         * the noise filter. */
+        const int drift = i % 90 - 60, what = drift < 0 && drift >= -30 ? std::rand() % 14 : 0;
+        if (what == 1 || what == 2) {   /* a part of the last picture changes */
+            f = map[(size_t)(i - 1) % 8];
+            for (uint32_t y = 0; y < 60; y++)
+                std::memset(&f[(size_t)(100 + y + i % 50) * W + 200], i & 255, 90);
+        }
+        if (drift >= 0) {
+            for (size_t y = 96; y < H; y++)
+                for (size_t x = 0; x < W; x++)
+                    f[y * W + x] = (uint8_t)std::min(255, map[0][y * W + x] + drift);
+            std::copy(map[0].begin() + (long)W * H, map[0].end(), f.begin() + (long)W * H);
+        }
+        if (what == 3) {
+            for (Play *p : both)
+                p->layer.repeat(p->now);
+        } else {
+            offer(f, what == 4);
+        }
+        if (what == 5)
+            offer(map[(size_t)(i + 3) % 8], false);   /* superseded */
+        for (int k = 0; k < 2; k++)
+            to[k]->fail_flush = what == 6;
+        if (what == 7) {   /* a new scene */
+            for (int k = 0; k < 2; k++) {
+                both[k]->layer.detach(false);
+                to[k] = to[k] == &both[k]->g ? &other[k] : &both[k]->g;
+                *to[k] = FakeGraph();
+                both[k]->attach(to[k]);
+            }
+        }
+        if (what == 8 && !always) {   /* a while in a composite */
+            for (Play *p : both) {
+                p->layer.detach(true);
+                p->layer.to_source();
+            }
+            same = same && std::equal(f.begin(), f.end(), shared.layer.newest()) && !s.held();
+            for (int k = 0; k < 2; k++) {
+                both[k]->layer.direct();
+                *to[k] = FakeGraph();
+                both[k]->attach(to[k]);
+            }
+        }
+        if (what == 9)   /* the client goes: its buffer lives as long as the layer needs it */
+            s = Slots(slots);
+        run(what == 10 ? 1300 : what == 11 ? 300 : 33);
+        for (int k = 0; k < 2; k++)
+            to[k]->fail_flush = false;
+        kept += s.held() != 0;
+    }
+    char b[160];
+    std::snprintf(b, sizeof b, "%s%zu slots: %zu writes as with copied frames, a slot kept after %zu frames",
+                  always ? "always_packed, " : "", slots, writes, kept);
+    ok(b, same && writes > 200 && (slots > 2) == (kept > 200));
+    ok("  a slot free for every frame", free);
+}
+
 /* ---- the compositor ------------------------------------------------------- */
 
 struct NullPort : Port {
@@ -700,7 +834,7 @@ static void test_compositor()
     ok("two videos in one canvas: tiles, each its own part", parts == 2);
 }
 
-/* store, motion, pictures or compositor: that part alone; none: all. */
+/* store, motion, pictures, slots or compositor: that part alone; none: all. */
 int main(int argc, char **argv)
 {
     const std::string part = argc > 1 ? argv[1] : "";
@@ -720,6 +854,11 @@ int main(int argc, char **argv)
         test_failures();
         test_sparse();
         test_levels();
+    }
+    if (runs("slots")) {
+        test_slots(3, false);
+        test_slots(2, false);
+        test_slots(3, true);
     }
     if (runs("compositor"))
         test_compositor();

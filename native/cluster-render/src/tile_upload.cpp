@@ -16,7 +16,7 @@ static const uint32_t kMostTexels = 60;
 
 TileUpload::TileUpload(uint32_t w, uint32_t h)
     : w_(w), h_(h), across_(crk::tiles_across(w)), down_(crk::tiles_down(h)), pool_(down_ * kTileTexW), coder_(w, h),
-      changed_((size_t)across_ * down_, 0), coarse_(changed_.size(), 0)
+      changed_((size_t)across_ * down_, 0), near_(changed_.size(), 0), coarse_(changed_.size(), 0)
 {
     for (auto &t : table_)
         t.assign(changed_.size(), 0);
@@ -28,6 +28,12 @@ void TileUpload::reset()
     bank_ = 0;
     cursor_ = 0;
     mark_all();
+}
+
+void TileUpload::mark_near()
+{
+    for (size_t t = 0; t < tiles(); t++)
+        changed_[t] |= near_[t];
 }
 
 void TileUpload::mark_all() { std::fill(changed_.begin(), changed_.end(), 1); }
@@ -63,13 +69,17 @@ size_t TileUpload::mark(const std::vector<PixelRect> &rects, const uint8_t *was,
                 picture(2 * (std::max(r.x, cw) - cw), y0, 2 * (r.x + r.w - cw), y1);
         }
     }
+    near_.assign(tiles(), 0);
     for (uint32_t t = 0; t < tiles(); t++) {
-        if (!stale_[t])
+        if (!stale_[t] || changed_[t])
             continue;
         PixelRect parts[3];
         tile_rects(w_, h_, across_, t, 1, parts);
-        for (int p = 0; p < 3 && !changed_[t]; p++)
-            changed_[t] = crk::max_abs_diff(was, now, w_, parts[p], level_bits, threshold) > threshold;
+        uint32_t most = 0;
+        for (int p = 0; p < 3 && most <= threshold; p++)
+            most = std::max<uint32_t>(most, crk::max_abs_diff(was, now, w_, parts[p], level_bits, threshold));
+        changed_[t] = most > threshold;
+        near_[t] = most != 0;
     }
     return (size_t)std::count(changed_.begin(), changed_.end(), 1);
 }

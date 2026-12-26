@@ -189,17 +189,20 @@ the asset's buffer does not hold them whole.
 
 ### Shared frames
 
-A video layer's frames can go through a buffer both sides map, in place of
-the whole atlas on the socket (Linux only). The buffer is a memfd sealed
-against shrinking (`F_SEAL_SHRINK`), of 64 bytes and then `slots` slots of
-one whole atlas each; its first bytes are one 32-bit word a slot, 1 while
-the slot holds a frame the service has not taken. The client sends `shm`
-with the descriptor once a layer is made, and uses the buffer once the
-service's `shm` event has `ok` 1. For a frame it picks a slot whose word is
-0, sets the word to 1, writes the atlas and sends `slot`; the service sets
-the word to 0 once it has copied or superseded the frame. With the map
-hint and at least two slots it can hold the newest slot until upload is due. With no slot free, or before `ok`, a
-frame goes whole as an `F` frame. A `shm` for a layer that has one replaces
+A video layer's frames can go through a buffer both sides map, in place
+of the whole atlas on the socket (Linux only). The buffer is a memfd
+sealed against shrinking (`F_SEAL_SHRINK`), of 64 bytes and then `slots`
+slots of one whole atlas each; its first bytes are one 32-bit word a
+slot, 1 while the slot holds a frame the service has not taken. The
+client sends `shm` with the descriptor once a layer is made, and uses
+the buffer once the service's `shm` event has `ok` 1. For a frame it
+picks a slot whose word is 0, sets the word to 1, writes the atlas and
+sends `slot`; the service sets the word to 0 once it has copied or
+superseded the frame. With the map hint and at least two slots it can
+hold the newest slot until upload is due. With at least three it can
+hold two for as long as it likes: the newest, and the one whose frame
+its picture was made from. With no slot free, or before `ok`, a frame
+goes whole as an `F` frame. A `shm` for a layer that has one replaces
 it; dropping the layer ends it.
 
 ### Choosing a pixel format

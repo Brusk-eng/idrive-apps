@@ -197,46 +197,43 @@ const char *VideoLayer::size_error(uint32_t w, uint32_t h)
     return nullptr;
 }
 
-void VideoLayer::release_slot()
-{
-    if (slot_) {
-        __atomic_store_n(slot_.get(), 0u, __ATOMIC_RELEASE);
-        slot_.reset();
-        shared_frame_ = nullptr;
-    }
-}
-
 void VideoLayer::take_slot()
 {
     if (slot_) {
         const StageTimes::Mark m = step_start();
         front_.resize(atlas_bytes_);
-        crk::round_levels(front_.data(), shared_frame_, atlas_bytes_, tiles_ ? 0 : p_.level_bits);
+        crk::round_levels(front_.data(), slot_.get(), atlas_bytes_, tiles_ ? 0 : p_.level_bits);
         step_end(Step::Take, m);
-        release_slot();
+        slot_.reset();
     }
 }
 
-void VideoLayer::offer(const uint8_t *atlas, int64_t now_ms, std::shared_ptr<uint32_t> slot)
+void VideoLayer::offer(const uint8_t *atlas, int64_t now_ms)
+{
+    offered(now_ms);
+    slot_.reset();
+    const StageTimes::Mark m = step_start();
+    front_.resize(atlas_bytes_);
+    crk::round_levels(front_.data(), atlas, atlas_bytes_, tiles_ ? 0 : p_.level_bits);
+    step_end(Step::Take, m);
+}
+
+void VideoLayer::offer(std::shared_ptr<const uint8_t> slot, int64_t now_ms, bool keep)
+{
+    offered(now_ms);
+    slot_ = std::move(slot);
+    keep_slot_ = keep && tiles_;   /* blocks are packed from rounded levels */
+}
+
+void VideoLayer::offered(int64_t now_ms)
 {
     if (front_pending_)
         superseded_++;
-    if (slot_.get() != slot.get())
-        release_slot();
     if (packed_front_) {
         block_src_.swap(front_);
         packed_front_ = false;
     }
     repeated_ = front_stale_ = false;
-    if (slot) {
-        slot_ = std::move(slot);
-        shared_frame_ = atlas;
-    } else {
-        const StageTimes::Mark m = step_start();
-        front_.resize(atlas_bytes_);
-        crk::round_levels(front_.data(), atlas, atlas_bytes_, tiles_ ? 0 : p_.level_bits);
-        step_end(Step::Take, m);
-    }
     front_pending_ = true;
     tiles_due_ms_ = -1;
     front_ms_ = last_frame_ms_ = picture_ms_ = now_ms;
@@ -377,7 +374,7 @@ bool VideoLayer::held_differ()
         bool differs = false;
         for (uint32_t y = y0; y < y0 + h && !differs; y++) {
             const size_t off = (size_t)y * p_.w + x0;
-            differs = crk::max_abs_diff(&front_[off], &shown_[off], w, loose_bits()) > p_.dirty_threshold;
+            differs = crk::max_abs_diff(front() + off, &shown_[off], w, loose_bits()) > p_.dirty_threshold;
         }
         if (differs) {
             any = true;
@@ -601,6 +598,7 @@ void VideoLayer::detach(bool drop)
     if (blocks_shown_ && !p_.always_packed)
         front_pending_ = true;
     packed_front_ = false;
+    kept_.reset();   /* the next scene's tiles are all coded anew */
     map_.reset();
     refined_rows_ = 0;
     spacing_due_ms_ = -1;
@@ -751,7 +749,8 @@ Stage VideoLayer::stage(int64_t now_ms)
  * it. */
 Stage VideoLayer::stage_write(int64_t now_ms, bool paced)
 {
-    take_slot();
+    if (!keep_slot_)
+        take_slot();
     forced_write_ = !paced;
     if (forced_write_) {
         /* Held tiles the newest frame no longer differs from past the
@@ -962,15 +961,23 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
             fresh = false;
         }
     }
+    /* The tiles that go with a picture going packed. */
+    auto mark_moved = [&] {
+        if (!transient) {
+            mark_tiles(all, everywhere);
+        } else if (everywhere) {
+            tiles_->mark_near();
+            marked_all_ = true;
+        }
+    };
     if (fresh)
         refined_rows_ = 0;
     if (fresh && !first_ && p_.pan_blocks && !p_.always_packed && !hidden &&
-        (buffer_stale_ || much) && goes_packed(front_.size())) {
+        (buffer_stale_ || much) && goes_packed(atlas_bytes_)) {
         planner_.reset();
         if (!tiles_)
             return stage_blocks(now_ms, fresh);
-        if (everywhere)
-            mark_tiles(all, true);
+        mark_moved();
         return stage_tiles(now_ms, fresh);
     }
     if (hidden)
@@ -978,12 +985,12 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     UploadPlan p;
     if (!refined_rows_) {
         const StageTimes::Mark m = step_start();
-        p = planner_.plan(shown_.data(), front_.data(), now_ms, hidden, hidden ? held_plan_.data() : nullptr, false);
+        p = planner_.plan(shown_.data(), front(), now_ms, hidden, hidden ? held_plan_.data() : nullptr, false);
         step_end(Step::Tiles, m);
     }
     if (p_.map_updates && !p_.always_packed && !buffer_stale_ && !p.rects.empty()) {
         const StageTimes::Mark m = step_start();
-        trim_map(&p, shown_.data(), front_.data(), p_.w, p_.h, loose_bits());
+        trim_map(&p, shown_.data(), front(), p_.w, p_.h, loose_bits());
         step_end(Step::Trim, m);
     }
     hidden_tiles_ += p.hidden_tiles;
@@ -1024,7 +1031,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     /* Whole: a plan of most tiles, or a buffer a failed write (or a new
      * scene) left unlike shown_. */
     const bool whole = p.whole || buffer_stale_ || refined_rows_ != 0;
-    const size_t raw = whole ? front_.size() : p.bytes;
+    const size_t raw = whole ? atlas_bytes_ : p.bytes;
     /* A repeat arriving as quiet tiles settle can count as a sent
      * frame without showing a second picture. */
     staged_.settle_only = p.settled_tiles && p.settled_tiles == p.dirty_tiles;
@@ -1042,7 +1049,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
             }
         if (!tiles_)
             return stage_blocks(now_ms, fresh);
-        mark_tiles(all, everywhere);
+        mark_moved();
         return stage_tiles(now_ms, fresh);
     }
     staged_.kind = Kind::Exact;
@@ -1057,7 +1064,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     if (p_.map_updates && refine && !fresh && whole && !pacer_.share()) {
         // Persistent sub-threshold noise could otherwise restart the first
         // strip forever. Fall back to one exact write if its prefix changed.
-        const bool changed = refined_rows_ && std::memcmp(shown_.data(), front_.data(), (size_t)refined_rows_ * p_.w);
+        const bool changed = refined_rows_ && std::memcmp(shown_.data(), front(), (size_t)refined_rows_ * p_.w);
         if (changed)
             refined_rows_ = 0;
         const uint32_t left = atlas_h_ - refined_rows_;
@@ -1078,7 +1085,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     } else {
         const StageTimes::Mark m = step_start();
         staged_.accepted = crk::write_rects(
-            front_.data(), p_.w, 1, staged_.rects, &rect_scratch_,
+            front(), p_.w, 1, staged_.rects, &rect_scratch_,
             [this](const uint8_t *px, const PixelRect &r) { return g_->write(atlas_buf_, r.x, r.y, r.w, r.h, px); },
             &written);
         step_end(Step::Write, m);
@@ -1106,11 +1113,12 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
 
 size_t VideoLayer::mark_tiles(const std::vector<PixelRect> &rects, bool all)
 {
+    marked_all_ = all;
     /* What the texture's tiles were coded from: shown_ with always_packed. */
-    const std::vector<uint8_t> &was = p_.always_packed ? shown_ : block_src_;
-    return was.size() != atlas_bytes_ ? tiles_->tiles()
-                                      : tiles_->mark(rects, was.data(), front_.data(), loose_bits(),
-                                                     all ? 0 : p_.dirty_threshold);
+    const std::vector<uint8_t> &own = p_.always_packed ? shown_ : block_src_;
+    if (!kept_ && own.size() != atlas_bytes_)
+        return tiles_->tiles();
+    return tiles_->mark(rects, kept_ ? kept_.get() : own.data(), front(), loose_bits(), all ? 0 : p_.dirty_threshold);
 }
 
 Stage VideoLayer::stage_tiles(int64_t now_ms, bool fresh)
@@ -1124,7 +1132,7 @@ Stage VideoLayer::stage_tiles(int64_t now_ms, bool fresh)
     const StageTimes::Mark pack_mark = step_start();
     /* A forced write goes whatever the budget holds: as half of the most. */
     const size_t limit = forced_write_ ? crk::tile_data_max(p_.w, p_.h) / 2 : tile_limit();
-    const bool any = tiles_->plan(front_.data(), limit);
+    const bool any = tiles_->plan(front(), limit);
     step_end(Step::Pack, pack_mark);
     /* The tiles are this picture already. They are shown when the atlas, but
      * for noise, is not. */
@@ -1276,7 +1284,7 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
     if (times_)
         times_->wrote(s.raw, s.fresh);
     if (s.kind == Kind::Refining) {
-        crk::copy_rects(shown_.data(), front_.data(), p_.w, 1, s.rects);
+        crk::copy_rects(shown_.data(), front(), p_.w, 1, s.rects);
         refined_rows_ += s.rects[0].h;
         return;
     }
@@ -1284,9 +1292,16 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
     if (s.kind == Kind::Blocks && tiles_) {
         tiles_ms_ = now_ms;
         tiles_left_ = pacer_.allowance();
-        std::vector<uint8_t> &was = p_.always_packed ? shown_ : block_src_;
-        was.resize(atlas_bytes_);
-        tiles_->copy_coded(was.data(), front_.data());
+        if (slot_ && !p_.always_packed && marked_all_) {
+            kept_ = slot_;
+        } else {
+            std::vector<uint8_t> &was = p_.always_packed ? shown_ : block_src_;
+            if (kept_)
+                was.assign(kept_.get(), kept_.get() + atlas_bytes_);
+            kept_.reset();
+            was.resize(atlas_bytes_);
+            tiles_->copy_coded(was.data(), front());
+        }
         motion_.reset();
         refine_due_ms_ = now_ms + kRefineMs;
         packed_writes_++;
@@ -1316,11 +1331,12 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
      * written rectangles; front_ stays the newest frame while quiet tiles
      * are left (planner_.quiet()). */
     if (s.whole) {
+        take_slot();
         shown_.swap(front_);
         front_stale_ = true;
         planner_.reset();
     } else if (!s.packed) {   /* a packed write copied its rects into shown_ (write_packed) */
-        crk::copy_rects(shown_.data(), front_.data(), p_.w, 1, s.rects);
+        crk::copy_rects(shown_.data(), front(), p_.w, 1, s.rects);
     }
     if (s.refine) {
         refine_due_ms_ = -1;

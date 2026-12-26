@@ -91,7 +91,7 @@ all: test
 # others in parts take one's name.
 OCC_PART_IDS = 0 1 2 3 4 5 6 7
 IDLE_PARTS = alone clients session
-TILE_PARTS = store motion pictures compositor
+TILE_PARTS = store motion pictures slots compositor
 KIT_RUNS = $(patsubst $(H)/%_test,run-%,$(KIT_TESTS))
 CPP_RUNS = $(patsubst $(H)/%_test,run-%,$(filter-out $(H)/occlusion_test $(H)/idle_memory_test $(H)/tile_video_test $(H)/text_gl_check $(H)/tile_gl_check,$(CPP_TESTS))) \
 	$(addprefix run-occlusion.,$(OCC_PART_IDS)) $(addprefix run-idle_memory.,$(IDLE_PARTS)) $(addprefix run-tile_video.,$(TILE_PARTS)) run-text_gl_check run-tile_gl_check

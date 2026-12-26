@@ -40,6 +40,8 @@ public:
      * are marked. */
     size_t mark(const std::vector<crk::PixelRect> &rects, const uint8_t *was, const uint8_t *now, unsigned level_bits,
               uint32_t threshold);
+    /* Marks those the last mark() found to differ, but by no more. */
+    void mark_near();
     void mark_all();
 
     /* The least limit plan() takes: twice every header. */
@@ -86,7 +88,7 @@ private:
     std::vector<uint32_t> table_[2];   /* each bank's headers */
     bool filled_[2] = {false, false};
     unsigned bank_ = 0;
-    std::vector<uint8_t> changed_, coarse_, coarse_next_;
+    std::vector<uint8_t> changed_, near_, coarse_, coarse_next_;
     bool behind_ = false;
 
     std::vector<uint8_t> stale_;       /* tiles whose header the next bank needs */
