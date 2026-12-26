@@ -297,8 +297,9 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   `level_bits` only says which differences are noise: levels equal once
   rounded by it are the same. Without tiles the levels drawn are rounded.
 - **Map updates.** A map can ask for smaller uploads with `map_updates` 1.
-  The service keeps at most one waiting shared slot and releases superseded
-  pictures without copying them. It trims exact writes to changed bytes,
+  The service keeps at most one waiting shared slot, and with three or more
+  the one its tiles were coded from, and releases superseded pictures
+  without copying them. It trims exact writes to changed bytes,
   subdividing small regions along 32-pixel luma and 16-sample chroma
   boundaries when the savings cover the extra writes. Without video tiles, a
   direct 1088×480 map compares each packed update with its destination buffer. When cheaper
@@ -376,13 +377,13 @@ pack: n=12 ... pool_mean=4100 pool_p95=5200 pool_max=6020
 
 | Step | What it times |
 |---|---|
-| `take` | copying a frame into the layer, without video tiles rounding its levels on the way (one pass): out of its shared slot when the layer stages it, or out of the client's message or slot when it arrives |
+| `take` | copying a frame into the layer, without video tiles rounding its levels on the way (one pass): out of the client's message when it arrives, or out of its shared slot when the layer stages it. A slot the tiles are coded from is copied only once the exact picture was written |
 | `tiles` | comparing the frame with what the buffer holds, 64x64 tile by tile, and planning the write (whole, rects, quiet tiles); also the packed picture's comparison and held tiles' check |
 | `trim` | narrowing a map's planned rects to the bytes that differ (`map_updates`) |
 | `pack` | finding and coding the tiles that changed, on the loop thread; or packing 4x4 blocks: the picture's on the loop thread and two helpers, or with `always_packed` finding the blocks that changed and packing those; `pool_…` is the CPU time of every packing thread together |
 | `map` | the map's block dictionary and its diff with the bank written before (`map_updates`) |
 | `write` | handing the rects to the renderer (`setData`), each rect's rows gathered first |
-| `stage` | a layer's update once its frame clock and the budget let it go, the steps above included (`take` only for a frame from a shared slot); updates that find nothing to write count too |
+| `stage` | a layer's update once its frame clock and the budget let it go, the steps above included (`take` only for a slot copied as it is staged); updates that find nothing to write count too |
 | `flush` | every target's flush to the display, all its layers' writes together |
 
 Timing costs a few clock reads a step and is always on.

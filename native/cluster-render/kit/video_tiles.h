@@ -127,7 +127,6 @@ private:
         Choice tried;         /* at the price tried last */
         Choice early;         /* what add() coded, at early_[at] */
         size_t at;
-        uint8_t mean[4][3];
         uint8_t flat[3];
     };
     template <class Ops> void take(const uint8_t *atlas, uint32_t t, float price);

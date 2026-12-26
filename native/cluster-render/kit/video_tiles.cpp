@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
-#include <numeric>
 
 #if defined(__SSE4_1__)
 #include <smmintrin.h>
@@ -809,7 +808,6 @@ template <class Ops> void TileCoder::take(const uint8_t *atlas, uint32_t t, floa
         const float total = all.luma + all.chroma;
         flat += total;
         for (int c = 0; c < 3; c++) {
-            d->mean[i][c] = q.mean[c];
             mean[c] += q.mean[c];
         }
         for (auto &kind : d->error)
@@ -851,7 +849,7 @@ template <class Ops> void TileCoder::take(const uint8_t *atlas, uint32_t t, floa
     for (int c = 0; c < 3; c++) {
         d->flat[c] = (uint8_t)((mean[c] + 2) >> 2);
         for (int i = 0; i < 4; i++) {
-            const float off = (float)(d->mean[i][c] - d->flat[c]);
+            const float off = (float)(quarters[i].mean[c] - d->flat[c]);
             flat += kWeight[c] * 64 * off * off;
         }
     }

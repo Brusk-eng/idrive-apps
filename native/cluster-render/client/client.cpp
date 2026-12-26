@@ -1545,7 +1545,7 @@ bool Client::shm_frame(uint32_t ref, const std::vector<uint8_t> &px)
     uint32_t *busy = reinterpret_cast<uint32_t *>(m.map);
     for (unsigned k = 0; k < m.slots; k++) {
         if (__atomic_load_n(busy + k, __ATOMIC_ACQUIRE) != 0)
-            continue;   /* the service has not copied its frame out yet */
+            continue;   /* the service still reads its frame */
         std::memcpy(m.map + kShmHeader + (size_t)k * m.slot_bytes, px.data(), px.size());
         __atomic_store_n(busy + k, 1u, __ATOMIC_RELEASE);
         m.last_slot = (int)k;
