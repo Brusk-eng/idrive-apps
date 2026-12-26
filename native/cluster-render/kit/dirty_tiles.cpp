@@ -131,32 +131,7 @@ void add_run(UploadPlan *p, const PixelRect &r, const std::vector<size_t> &open,
 
 uint8_t max_abs_diff(const uint8_t *a, const uint8_t *b, size_t n, unsigned bits)
 {
-    const LevelRound round1(bits);
-    size_t i = 0;
-    uint8_t m = 0;
-#if defined(__SSE2__)
-    __m128i vm = _mm_setzero_si128();
-    const Round16 round(bits ? bits : 1);
-    for (; i + 16 <= n; i += 16) {
-        __m128i x = _mm_loadu_si128(reinterpret_cast<const __m128i *>(a + i));
-        __m128i y = _mm_loadu_si128(reinterpret_cast<const __m128i *>(b + i));
-        if (bits) {
-            x = round(x);
-            y = round(y);
-        }
-        vm = _mm_max_epu8(vm, _mm_or_si128(_mm_subs_epu8(x, y), _mm_subs_epu8(y, x)));
-    }
-    vm = _mm_max_epu8(vm, _mm_srli_si128(vm, 8));
-    vm = _mm_max_epu8(vm, _mm_srli_si128(vm, 4));
-    vm = _mm_max_epu8(vm, _mm_srli_si128(vm, 2));
-    vm = _mm_max_epu8(vm, _mm_srli_si128(vm, 1));
-    m = (uint8_t)_mm_cvtsi128_si32(vm);
-#endif
-    for (; i < n; i++) {
-        const uint8_t x = round1(a[i]), y = round1(b[i]), d = x > y ? x - y : y - x;
-        m = d > m ? d : m;
-    }
-    return m;
+    return n ? tile_delta(a, b, n, 0, 0, n, 1, 255, bits) : 0;
 }
 
 uint8_t max_abs_diff(const uint8_t *a, const uint8_t *b, size_t w, const PixelRect &r, unsigned bits, uint32_t limit)

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.11.5
+
+Keep the map destination in sync with quick selections. Refresh driver settings and restart status when you return to the page.
+
 ## 0.11.4
 
 Maintenance update for the map controls. Your driver profiles and map settings stay as you set them.

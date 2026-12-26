@@ -6,6 +6,10 @@ The map's exact colours go to the cluster renderer, which draws them on
 iDrive 7. The map looks best with Cluster renderer updated too; with an
 older one it looks as before.
 
+## 0.21.3
+
+Clear stale directions when Android Auto restarts. Keep map layout registration consistent when saving a layout fails.
+
 ## 0.21.2
 
 Maintenance update for video playback and map positioning. Your map size and position stay the same.
