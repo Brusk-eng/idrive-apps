@@ -182,7 +182,7 @@ bool TileUpload::plan(const uint8_t *atlas, size_t limit)
         for (size_t t = 0; t < tiles(); t++) {
             if (!coarse_[t] || coded[t])
                 continue;
-            const size_t n = coder_.add(atlas, (uint32_t)t);
+            const size_t n = coder_.add_best(atlas, (uint32_t)t);
             if (data + n > most) {
                 coder_.drop_last();
                 break;

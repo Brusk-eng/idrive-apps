@@ -88,10 +88,12 @@ public:
      * half its price, so what only a lower one would code is not
      * measured. */
     void clear(bool like_last = true);
-    /* Measures tile t (row by row, each once) of the atlas; its data's bytes
-     * at the least price. */
-    size_t add(const uint8_t *atlas, uint32_t t);
-    void drop_last() { count_--; }
+    /* Takes tile t (row by row, each once) of the atlas: measures it, and
+     * codes it as the last picture's price would have it. */
+    void add(const uint8_t *atlas, uint32_t t);
+    /* The same as well as it gets, for after choose(): its data's bytes. */
+    size_t add_best(const uint8_t *atlas, uint32_t t);
+    void drop_last() { coded_ = tiles_[--count_].at; }
     size_t count() const { return count_; }
 
     /* Chooses the kinds of the tiles added so their data take at most limit
@@ -107,27 +109,41 @@ public:
     /* The i-th tile added, as chosen: which it is, its data's bytes, and
      * those bytes written to out; its header with the data at texel at. */
     uint32_t tile(size_t i) const { return tiles_[i].t; }
-    uint32_t bytes(size_t i) const { return tiles_[i].bytes; }
+    uint32_t bytes(size_t i) const { return tiles_[i].chosen.bytes; }
     uint32_t encode(const uint8_t *atlas, size_t i, uint32_t at, uint8_t *out) const;
 
 private:
+    /* A tile's kinds at a price; bytes 0: one colour for all of it. */
+    struct Choice {
+        uint32_t bytes;
+        uint8_t kind[4];
+    };
     struct Tile {
         float error[8][4];    /* by kind and quarter */
         float flat_error;     /* of one colour for the whole tile */
         uint32_t t;
-        uint32_t bytes;       /* chosen: 0 for a flat tile */
+        Choice chosen;        /* at the lowest price known to fit */
+        Choice over;          /* at the highest known not to */
+        Choice tried;         /* at the price tried last */
+        Choice early;         /* what add() coded, at early_[at] */
+        size_t at;
         uint8_t mean[4][3];
         uint8_t flat[3];
-        uint8_t kind[4];
     };
-    template <class Ops> void measure(const uint8_t *atlas, Tile *d) const;
-    size_t price_tile(const Tile &t, float price, uint8_t kind[4]) const;
+    template <class Ops> void take(const uint8_t *atlas, uint32_t t, float price);
+    Choice priced(const Tile &t, float price) const;
+    /* Four quarters take 16 bytes: this little error pays for none. */
+    bool always_flat(const Tile &t) const { return t.flat_error <= least_ * 16; }
 
     uint32_t w_, h_;
     bool simd_;
     float price_ = kBestTilePrice, least_ = kBestTilePrice;
+    float first_ = kBestTilePrice;   /* what add() codes at, and choose() tries first */
     std::vector<Tile> tiles_;
     size_t count_ = 0;
+    std::vector<uint8_t> early_;   /* the tiles as add() coded them, one after another */
+    size_t coded_ = 0;
+    std::vector<uint32_t> open_;   /* choose()'s: the tiles not settled */
 };
 
 }  // namespace crk
