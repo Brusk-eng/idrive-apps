@@ -270,7 +270,7 @@ static void test_pan()
     Bytes f((size_t)W * H * 3 / 2, 128);
     p.layer.offer(f.data(), p.now);
     p.attach(&p.g);
-    /* The ground's first row: half of the picture changes, then less. */
+    /* The ground's first row: a third of the picture changes, then less. */
     for (const size_t poor : {320, 384, 448}) {
         bool tiles = false, stable = true;
         const size_t before = p.frames;
