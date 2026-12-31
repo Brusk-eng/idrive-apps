@@ -21,7 +21,8 @@
 #                             toolchain in Docker (x86-64: the SSE2 paths)
 #   make test-kit-x86         the kit's alone, likewise
 #   make target               head-unit binaries in build/target, built in
-#                             Docker (Ubuntu 18.04 amd64: gcc 7.5, glibc 2.27,
+#                             Docker (Ubuntu 18.04 amd64: gcc 7.5, and clang 10
+#                             for the video tiles' coder, glibc 2.27,
 #                             the unit's libstdc++ ABI): cluster-render, which
 #                             starts the service of the unit's generation,
 #                             cluster-render-idrive7 against stubs of the
@@ -48,6 +49,12 @@ IMAGE   := cluster-render-build:$(shell cksum < docker/Dockerfile | cut -d' ' -f
 DOCKER_IMAGE = docker image inspect $(IMAGE) >/dev/null 2>&1 || docker build --progress=plain --platform linux/amd64 -t $(IMAGE) docker
 
 CXXFLAGS = -std=c++14 -O2 -g -Wall -Wextra -Werror
+
+# The compiler of kit/video_tiles.cpp on the unit: a moving map costs about a
+# tenth less CPU than with gcc 7.5, for the same bytes. -fPIE: the image's
+# g++ links position-independent programs.
+UNIT_TILES_CXX = clang++-10 -fPIE
+
 HOSTINC  = -Ikit -Iinclude -I. -Isrc -isystem dcsm/third_party/vsomeip/interface
 CPPFLAGS = $(HOSTINC) -Iabi/include
 CPPFLAGS27 = $(HOSTINC) -isystem abi/include/ramses27   # RAMSES 27.0.116's own headers (abi/ABI27.md)
@@ -141,7 +148,7 @@ UNIT_CV_PRELOAD = /usr/local/lib/libunit_cv_monotonic.so
 test-x86:
 	$(DOCKER_IMAGE)
 	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
-		make -s BUILD=$(BUILD)/x86 CXX=g++ JOBS=$(JOBS) CXXFLAGS="$(CXXFLAGS) -msse4.2 -mpopcnt -mtune=intel" test-x86-in-docker
+		make -s BUILD=$(BUILD)/x86 CXX=g++ TILES_CXX="$(UNIT_TILES_CXX)" JOBS=$(JOBS) CXXFLAGS="$(CXXFLAGS) -msse4.2 -mpopcnt -mtune=intel" test-x86-in-docker
 
 test-x86-in-docker:
 	@grep -rnE '(->|\.)(wait_for|wait_until)[[:space:]]*\(' src kit dcsm client include; [ $$? -eq 1 ] || { \
@@ -152,7 +159,7 @@ test-x86-in-docker:
 test-kit-x86:
 	$(DOCKER_IMAGE)
 	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
-		make -s BUILD=$(BUILD)/x86 CXX=g++ JOBS=$(JOBS) CXXFLAGS="$(CXXFLAGS) -msse4.2 -mpopcnt -mtune=intel" test-kit-x86-in-docker
+		make -s BUILD=$(BUILD)/x86 CXX=g++ TILES_CXX="$(UNIT_TILES_CXX)" JOBS=$(JOBS) CXXFLAGS="$(CXXFLAGS) -msse4.2 -mpopcnt -mtune=intel" test-kit-x86-in-docker
 
 test-kit-x86-in-docker:
 	$(MAKE) -j$(JOBS) $(KIT_TESTS)
@@ -173,6 +180,8 @@ $(O)/%.o: %.cpp
 $(KO)/%.o: %.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -Ikit -MMD -MP -c -o $@ $<
+
+$(O)/kit/video_tiles.o $(KO)/kit/video_tiles.o: override CXX := $(or $(TILES_CXX),$(CXX))
 
 -include $(wildcard $(O)/*/*.d $(KO)/*/*.d)
 
@@ -305,6 +314,11 @@ LD_UNIT       = -Wl,--dynamic-linker=/lib/ld-linux-x86-64.so.2 -Wl,--gc-sections
 $(T)/shared/kit/%.o: kit/%.cpp
 	@mkdir -p $(@D)
 	g++ $(SHARED_FLAGS) -O3 -MD -MP -c -o $@ $<
+
+# Not in the link-time optimisation, whose objects are gcc's.
+$(T)/shared/kit/video_tiles.o: kit/video_tiles.cpp
+	@mkdir -p $(@D)
+	$(UNIT_TILES_CXX) $(filter-out -flto,$(SHARED_FLAGS)) -O3 -MD -MP -c -o $@ $<
 
 $(T)/shared/src/video_composite.o: src/video_composite.cpp
 	@mkdir -p $(@D)

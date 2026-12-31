@@ -730,7 +730,7 @@ In `native/cluster-render`:
 
 ```sh
 make test                       # every host test
-make test-x86                   # the C++ tests with the unit's gcc 7.5 in Docker (SSE2 paths)
+make test-x86                   # the C++ tests with the unit's toolchain in Docker (SSE2 paths)
 make target                     # build/target/cluster-render, cluster-render-idrive7, cluster-render-idrive8
                                 # and libcluster_render_client.a, every import checked against the units' libraries
 make test-ramses ROOTFS=…       # every layer kind and a scene file on the unit's own libramses
