@@ -126,6 +126,7 @@ int main()
         return 0;
     }
     const uint32_t sizes[][2] = {{1088, 480}, {1920, 720}, {68, 34}, {700, 242}};
+    unsigned kinds[2] = {0, 0};   /* drawn, a bit each, by bit 12 of their header */
     for (const auto &s : sizes) {
         const uint32_t w = s[0], h = s[1];
         Bytes noise = map_picture(w, h, 9);
@@ -133,6 +134,12 @@ int main()
             noise[i] = (uint8_t)(i * 2654435761u >> 24);
         const Bytes t = texture_of(map_picture(w, h, 4), noise, w, h, crk::tile_data_max(w, h) / 2);
         const std::vector<float> size{(float)w, (float)h};
+        for (uint32_t i = 0; i < crk::tiles_down(h) * crk::kTileTexW; i++) {
+            uint32_t header;
+            std::memcpy(&header, &t[(size_t)i * 4], 4);
+            for (int q = 0; q < 4 && header >> 24; q++)
+                kinds[header >> 12 & 1] |= 1u << (header >> (3 * q) & 7);
+        }
         for (unsigned bank = 0; bank < 2; bank++) {
             const Bytes got = draw(crk::tile_fragment_shader(), t, w, h, w, h,
                                    {{"u_size", size}, {"u_bank", {(float)bank}}, {"u_opacity", {1}}});
@@ -142,6 +149,7 @@ int main()
             ok(b, d <= 1);
         }
     }
+    ok("tile GL: every kind among them", kinds[0] == 255 && (kinds[1] & 1u << 6));
     const uint32_t w = 700, h = 242;
     const std::vector<float> size{(float)w, (float)h};
     const Bytes t = texture_of(map_picture(w, h, 4), map_picture(w, h, 5), w, h, crk::tile_data_max(w, h));

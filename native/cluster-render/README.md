@@ -285,36 +285,37 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
 - **Video tiles** (iDrive 7, whose cluster draws GLSL ES 3.00; blocks when
   the renderer refuses their shader or with `instancing = 0`). A moving
   picture goes as 16x16 tiles in one persistent buffer, unpacked by the
-  shader (`kit/video_tiles.h`). Each 8x8 quarter of a tile takes 4 to 60
-  bytes: one colour, a straight edge between two, or two colours with 1 to 3
-  bits a pixel, with all its chroma where that pays. The kinds are chosen so
-  that a write takes at most the bytes the budget has saved up for the layer
-  since its last one, so the budget is never in debt for tiles. At 1088x480
-  a moving map takes about 70 KB a frame at 2000 KB/s and 30 a second. When
-  that would make the picture worse than 4x4 blocks do, it waits for more
-  bytes, below 15 a second only for a dense map and to 8 at the least: a dense map at 1920x720 and 2000 KB/s
-  goes about 10 times a second. Only tiles that changed are written, and
-  with bytes to spare those coded coarsely are written again, better. A
-  write never touches what the shown picture is drawn from
-  (`src/tile_upload.h`), so a refused one leaves it as it was.
+  shader (`kit/video_tiles.h`). Each 8x8 quarter of a tile takes 4 to 96
+  bytes: one colour, a straight edge between two, two colours with 1 to 3
+  bits a pixel, with all its chroma where that pays, or every sample. The
+  kinds are chosen so that a write takes at most the bytes the budget has
+  saved up for the layer since its last one, so the budget is never in debt
+  for tiles. At 1088x480 a moving map takes about 70 KB a frame at 2000 KB/s
+  and 30 a second. When that would make the picture worse than 4x4 blocks
+  do, it waits for more bytes, below 15 a second only for a dense map and to
+  8 at the least: a dense map at 1920x720 and 2000 KB/s goes about 10 times
+  a second. Only tiles that changed are written, and with bytes to spare
+  those coded coarsely are written again, better. A write never touches what
+  the shown picture is drawn from (`src/tile_upload.h`), so a refused one
+  leaves it as it was.
 - **Levels.** With tiles a video is drawn with the levels it came with, and
   `level_bits` only says which differences are noise: levels equal once
   rounded by it are the same. Without tiles the levels drawn are rounded.
 - **Map updates.** A map can ask for smaller uploads with `map_updates` 1.
   The service keeps at most one waiting shared slot, and with three or more
   the one its tiles were coded from, and releases superseded pictures
-  without copying them. It trims exact writes to changed bytes,
-  subdividing small regions along 32-pixel luma and 16-sample chroma
-  boundaries when the savings cover the extra writes. Without video tiles, a
-  direct 1088×480 map compares each packed update with its destination buffer. When cheaper
-  it sends a table of distinct 4×4 blocks and their indices in that same
+  without copying them. It trims exact writes to changed bytes, subdividing
+  small regions along 32-pixel luma and 16-sample chroma boundaries when the
+  savings cover the extra writes. Without video tiles, a direct 1088×480 map
+  compares each packed update with its destination buffer. When cheaper it
+  sends a table of distinct 4×4 blocks and their indices in that same
   buffer. A refused map shader falls back to direct blocks. So that it does
   not flicker during a pan, the cluster map stays packed, in tiles or
-  blocks, for at least 250 ms after a large change. With only a marker moving, the exact picture can
-  return when the upload budget covers it. Once motion stops, a whole
-  exact refresh can span several flushes while the packed picture stays
-  visible. At 30 fps the map leaves at least 16 ms between ordinary
-  writes even when a deadline was missed.
+  blocks, for at least 250 ms after a large change. With only a marker
+  moving, the exact picture can return when the upload budget covers it.
+  Once motion stops, a whole exact refresh can span several flushes while
+  the packed picture stays visible. At 30 fps the map leaves at least 16 ms
+  between ordinary writes even when a deadline was missed.
 - **Always packed.** A video layer sent with `always_packed` 1 (optional,
   PROTOCOL.md; only to a service whose hello has `always_packed` 1) writes
   every update packed, never the exact atlas. Updates are planned as exact

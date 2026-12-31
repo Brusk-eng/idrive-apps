@@ -7,12 +7,10 @@
 
 namespace crs {
 
+using crk::kMostTileTexels;
 using crk::kTileTexW;
 using crk::kVideoTile;
 using crk::PixelRect;
-
-/* The texels of the largest tile. */
-static const uint32_t kMostTexels = 60;
 
 TileUpload::TileUpload(uint32_t w, uint32_t h)
     : w_(w), h_(h), across_(crk::tiles_across(w)), down_(crk::tiles_down(h)), pool_(down_ * kTileTexW), coder_(w, h),
@@ -120,7 +118,7 @@ size_t TileUpload::free_runs(uint32_t need)
     if (filled_[bank_])
         for (uint32_t h : table_[bank_])
             if (const uint32_t n = crk::tile_data_bytes(h) / 4)
-                std::memset(&used_[(h & 0x7ffff) - pool_], 1, n);
+                std::memset(&used_[crk::tile_data_at(h) - pool_], 1, n);
     if (cursor_ + need > texels)
         cursor_ = 0;
     runs_.clear();
@@ -140,7 +138,7 @@ size_t TileUpload::free_runs(uint32_t need)
     /* A run may end in a gap the next tile is too large for. */
     size_t fit = 0;
     for (const Run &r : runs_)
-        fit += r.n > kMostTexels ? (r.n - kMostTexels) * 4 : 0;
+        fit += r.n > kMostTileTexels ? (r.n - kMostTileTexels) * 4 : 0;
     return fit;
 }
 
@@ -156,7 +154,7 @@ bool TileUpload::plan(const uint8_t *atlas, size_t limit)
     /* The most this write's data can take. */
     size_t need = whole ? tiles() : (size_t)std::count(changed_.begin(), changed_.end(), 1);
     const bool any = need != 0;
-    need = std::min(std::min(limit, crk::tile_data_max(w_, h_)), (any ? need : tiles()) * kMostTexels * 4) / 4;
+    need = std::min(std::min(limit, crk::tile_data_max(w_, h_)), (any ? need : tiles()) * kMostTileTexels * 4) / 4;
     const size_t free = free_runs((uint32_t)need);
     /* Kept tiles in the way of this one and the next. */
     const uint32_t from = pool_ + cursor_, way = (uint32_t)(2 * need), size = (uint32_t)used_.size();
@@ -167,7 +165,7 @@ bool TileUpload::plan(const uint8_t *atlas, size_t limit)
         bool c = whole || changed_[t];
         if (!c) {
             const uint32_t n = crk::tile_data_bytes(shown[t]);
-            c = any && n && ((shown[t] & 0x7ffff) + size - from) % size < way;
+            c = any && n && (crk::tile_data_at(shown[t]) + size - from) % size < way;
             kept += c ? 0 : n;
         }
         if (c)

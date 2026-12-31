@@ -70,6 +70,9 @@ static void test_upload(uint32_t w, uint32_t h)
     std::vector<Bytes> frames;
     for (int i = 0; i < 6; i++)
         frames.push_back(map_picture(w, h, i));
+    for (uint32_t y = 0; y < h / 4; y++)   /* a corner of noise: tiles of the most bytes */
+        for (uint32_t x = 0; x < w / 4; x++)
+            frames[5][(size_t)y * w + x] = (uint8_t)std::rand();
     bool untouched = true, limited = true, whole_first = false, newest = true, none_waits = true;
     int wrote = 0, failed = 0;
     for (int i = 0; i < 180; i++) {

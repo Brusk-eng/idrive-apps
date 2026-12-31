@@ -61,9 +61,11 @@ static void test_layout()
     const uint32_t w = 64, h = 32, pool = tiles_down(h) * kTileTexW;
     Bytes t((size_t)kTileTexW * tile_tex_h(w, h) * 4, 0);
     auto grey = [](uint32_t y) { return y | 128u << 8 | 128u << 16; };
-    put(&t, 0, kFlatTile | grey(77));
+    /* kinds: the quarters', the first the last octal digit */
+    auto header = [](uint32_t at, uint32_t kinds, uint32_t exact = 0) { return (at + 2048) << 13 | exact << 12 | kinds; };
+    put(&t, 0, grey(77));
     /* tile 1: flat, edge, line 1, line 2 */
-    put(&t, 1, pool | 0u << 19 | 1u << 22 | 2u << 25 | 3u << 28);
+    put(&t, 1, header(pool, 03210));
     uint32_t at = pool;
     put(&t, at++, grey(10));
     /* an upright edge between columns 3 and 4: a 128 a pixel pair, b 0 */
@@ -78,11 +80,11 @@ static void test_layout()
     for (int i = 0; i < 3; i++)
         put(&t, at++, 0xe4e4e4e4u);
     put(&t, at++, 0x0000e4e4u);
-    ok("tile_data_bytes: flat 4, edge 8, line 16 and 24", tile_data_bytes(1u << 22 | 2u << 25 | 3u << 28) == 52 &&
-                                                              at - pool == 13 && tile_data_bytes(kFlatTile | 5) == 0);
+    ok("tile_data_bytes: flat 4, edge 8, line 16 and 24", tile_data_bytes(header(0, 03210)) == 52 &&
+                                                              at - pool == 13 && tile_data_bytes(0xffffff) == 0);
     /* tile 2: line 3, split, both chroma kinds */
     const uint32_t two = at;
-    put(&t, 2, two | 4u << 19 | 5u << 22 | 6u << 25 | 7u << 28);
+    put(&t, 2, header(two, 07654));
     Bytes data;
     auto bits = [&](size_t from, int count, int n) {   /* places 0, 1, 2 ... in turn */
         for (int i = 0; i < count; i++)
@@ -109,10 +111,23 @@ static void test_layout()
     data[124 + 33] = 100;
     std::memcpy(&t[(size_t)two * 4], data.data(), data.size());
     ok("tile_data_bytes: line 32, split 48, chroma 44 and 60",
-       tile_data_bytes(4u << 19 | 5u << 22 | 6u << 25 | 7u << 28) == data.size());
+       tile_data_bytes(header(two, 07654)) == data.size());
+    /* tile 3: exact, flat, exact, flat; luma 0, 1, 2 ... in the first, 100 up in the other */
+    const uint32_t three = two + (uint32_t)data.size() / 4;
+    put(&t, 3, header(three, 00606, 1));
+    Bytes samples(96 + 4 + 96 + 4, 128);
+    for (int i = 0; i < 64; i++) {
+        samples[32 + (size_t)i] = (uint8_t)i;
+        samples[132 + (size_t)i] = (uint8_t)(100 + i);
+    }
+    samples[96] = 33;
+    samples[196] = 44;
+    std::memcpy(&t[(size_t)three * 4], samples.data(), samples.size());
+    ok("tile_data_bytes: exact 96; and the data's first texel",
+       tile_data_bytes(header(three, 00606, 1)) == samples.size() && tile_data_at(header(three, 00606, 1)) == three);
     /* bank 1: every tile flat but the first, which has tile 1's data */
     for (uint32_t i = 0; i < 8; i++)
-        put(&t, tiles_across(w) + i % 4 + i / 4 * kTileTexW, i ? kFlatTile | grey(200) : pool | 1u << 22 | 2u << 25 | 3u << 28);
+        put(&t, tiles_across(w) + i % 4 + i / 4 * kTileTexW, i ? grey(200) : header(pool, 03210));
     const Bytes a = drawn(t, w, h), b = drawn(t, w, h, 1);
     auto y = [&](const Bytes &p, int px, int py) { return (int)p[((size_t)py * w + px) * 3 + 1]; };
     ok("flat tile, flat quarter", y(a, 3, 9) == 77 && y(a, 16, 0) == 10 && y(a, 23, 7) == 10);
@@ -126,6 +141,9 @@ static void test_layout()
     /* 0.375 (V0 + V1) + 0.125 (V0 + V1) at pixel 1: 30 above 128 */
     const uint8_t *side = &a[((size_t)8 * w + 41) * 3], *mid = &a[((size_t)8 * w + 42) * 3], *far = &a[((size_t)11 * w + 42) * 3];
     ok("every chroma sample: upsampled as the atlas's", side[0] == 142 && mid[0] == 184 && far[0] == 100);
+    ok("exact: every luma sample its own, and the quarters after it",
+       y(a, 48, 0) == 0 && y(a, 55, 0) == 7 && y(a, 48, 1) == 8 && y(a, 55, 7) == 63 && y(a, 56, 0) == 33 &&
+           y(a, 50, 8) == 102 && y(a, 55, 15) == 163 && y(a, 63, 15) == 44);
     ok("the other bank", y(b, 8, 0) == 220 && y(b, 16, 0) == 200 && y(b, 63, 31) == 200 && y(b, 0, 0) == 10);
 }
 
@@ -231,6 +249,17 @@ static void test_picture()
             }
     std::snprintf(line, sizeof line, "two colours 2 levels of luma apart: at most %d off", off);
     ok(line, off <= 12);
+    /* A tile of noise on a flat picture, with bytes to spare: exactly it. */
+    Bytes speck(w * h * 3 / 2, 128);
+    std::srand(3);
+    for (uint32_t y = 0; y < 16; y++)
+        for (uint32_t x = 16; x < 32; x++)
+            speck[y * w + x] = (uint8_t)std::rand();
+    const Bytes got = drawn(code(speck, w, h, tile_data_max(w, h), true, &taken), w, h);
+    int far = 0;
+    for (uint32_t i = 0; i < w * h; i++)
+        far = std::max(far, std::abs(got[i * 3] - speck[i]));
+    ok("noise with bytes to spare: every level as it was, in 384 bytes", far == 0 && taken == 384);
     /* A flat picture takes headers alone, and comes back as it was. */
     Bytes flat(1088 * 720, 90);
     size_t n;

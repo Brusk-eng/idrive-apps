@@ -15,23 +15,31 @@ namespace crk {
 
 namespace {
 
-enum Kind { kFlat, kEdge, kLine1, kLine2, kLine3, kSplit, kChroma1, kChroma3, kKinds };
-/* Texels of each kind's data, 4 bits a kind; the shader has the same word. */
-constexpr uint32_t kSizes = 0xfbc86421u;
-inline uint32_t texels(uint32_t kind) { return kSizes >> (4 * kind) & 15; }
-/* Bytes of each, and of the largest tile. */
-constexpr float kBytes[kKinds] = {4, 8, 16, 24, 32, 48, 44, 60};
-constexpr size_t kMostTileBytes = 240;
+enum Kind { kFlat, kEdge, kLine1, kLine2, kLine3, kSplit, kChroma1, kChroma3, kExact, kKinds };
+/* Texels of each kind's data (the shader has the same), and its bytes. */
+constexpr uint8_t kTexels[kKinds] = {1, 2, 4, 6, 8, 12, 11, 15, 24};
+inline uint32_t texels(uint32_t kind) { return kTexels[kind]; }
+constexpr float kBytes[kKinds] = {4, 8, 16, 24, 32, 48, 44, 60, 96};
+/* All but the two that share a number: a tile has one of those at most. */
+constexpr int kOwnNumber[] = {kEdge, kLine1, kLine2, kLine3, kSplit, kChroma3};
+/* Bit 12 of a header: kChroma1's number is kExact. And the kind of quarter q. */
+constexpr uint32_t kExactBit = 1u << 12;
+inline uint32_t kind_of(uint32_t header, uint32_t q)
+{
+    const uint32_t kind = header >> (3 * q) & 7;
+    return kind == kChroma1 && (header & kExactBit) ? (uint32_t)kExact : kind;
+}
 /* The price search's first step up or down. */
 constexpr float kFirstStep = 1.25f;
 
 /* What a squared Y, U and V level at a pixel costs in squared RGB levels: the
  * BT.601 matrix's columns. */
 constexpr float kWeight[3] = {3, 3.258f, 2.475f};
-/* The part of a quarter's chroma energy its own samples leave: upsampling
- * stops at the quarter's sides. The part a 4x4 part's line leaves, and of
- * the part's squared luma range, coded in eight levels. */
-constexpr float kSamplesLeave = 0.03f, kSplitChroma = 0.12f, kSplitLuma = 0.025f;
+/* The part of a quarter's chroma energy that lines over its 4x4 parts leave,
+ * and of the parts' squared luma ranges, coded in eight levels. Errors are
+ * against the quarter's own samples upsampled, so what stopping at its sides
+ * costs, the same for every kind, is in none of them. */
+constexpr float kSplitChroma = 0.12f, kSplitLuma = 0.025f;
 /* Lines are measured with one bit a pixel, and with the other count the
  * price makes likelier: three below kThreeBits, else two. Two leave about
  * kTwoPart of what one leaves and three do not; three about kThreePart of
@@ -706,6 +714,11 @@ template <class Ops> void code_quarter(Quarter *q, uint32_t kind, uint8_t *out)
         std::memcpy(out, q->mean, 3);
         return;
     }
+    if (kind == kExact) {
+        std::memcpy(out, q->samples, 32);
+        std::memcpy(out + 32, q->c[0], 64);
+        return;
+    }
     alignas(16) uint8_t k[64];
     find_shape<Ops>(q);
     upsample<Ops>(q);
@@ -753,14 +766,14 @@ template <class Ops> void code_quarter(Quarter *q, uint32_t kind, uint8_t *out)
 uint32_t tile_data_bytes(uint32_t header)
 {
     uint32_t n = 0;
-    if (!(header & kFlatTile))
-        for (int q = 0; q < 4; q++)
-            n += texels(header >> (19 + 3 * q) & 7);
+    if (header >> 24)
+        for (uint32_t q = 0; q < 4; q++)
+            n += texels(kind_of(header, q));
     return n * 4;
 }
 
 TileCoder::TileCoder(uint32_t w, uint32_t h, bool simd)
-    : w_(w), h_(h), simd_(simd), tiles_((size_t)tiles_across(w) * tiles_down(h)), early_(tiles_.size() * kMostTileBytes),
+    : w_(w), h_(h), simd_(simd), tiles_((size_t)tiles_across(w) * tiles_down(h)), early_(tiles_.size() * kMostTileTexels * 4),
       open_(tiles_.size())
 {
 }
@@ -829,7 +842,6 @@ template <class Ops> void TileCoder::take(const uint8_t *atlas, uint32_t t, floa
          * than one bit a pixel: with this little error left they do not pay. */
         if (d->error[kEdge][i] <= least_ * 8)
             continue;
-        const float own = all.chroma * kSamplesLeave;
         weigh_halves<Ops>(&q, k);
         const Error coarse = line_error(pixels, q.sum, q.half);
         const float one = coarse.luma + coarse.chroma;
@@ -842,8 +854,9 @@ template <class Ops> void TileCoder::take(const uint8_t *atlas, uint32_t t, floa
         const float other = fine.luma + fine.chroma;
         d->error[kLine2][i] = bits == 2 ? other : other + kTwoPart * (one - other);
         d->error[kLine3][i] = bits == 2 ? other * kThreePart : other;
-        d->error[kChroma1][i] = coarse.luma + own;
-        d->error[kChroma3][i] = fine.luma * (bits == 2 ? kThreePart : 1) + own;
+        d->error[kChroma1][i] = coarse.luma;
+        d->error[kChroma3][i] = fine.luma * (bits == 2 ? kThreePart : 1);
+        d->error[kExact][i] = 0;
         d->error[kSplit][i] = kWeight[0] * kSplitLuma * (float)q.shape.parts + all.chroma * kSplitChroma;
     }
     for (int c = 0; c < 3; c++) {
@@ -873,31 +886,57 @@ TileCoder::Choice TileCoder::priced(const Tile &t, float price) const
         const __m128 each = _mm_set1_ps(price);
         __m128 best = _mm_add_ps(_mm_loadu_ps(t.error[0]), _mm_mul_ps(each, _mm_set1_ps(4)));
         __m128i which = _mm_setzero_si128();
-        for (int k = 1; k < kKinds; k++) {
+        auto add = [&](int k, __m128 *b, __m128i *w) {
             const __m128 e = _mm_add_ps(_mm_loadu_ps(t.error[k]), _mm_mul_ps(each, _mm_set1_ps(kBytes[k])));
-            which = _mm_blendv_epi8(which, _mm_set1_epi32(k), _mm_castps_si128(_mm_cmplt_ps(e, best)));
-            best = _mm_min_ps(e, best);
+            *w = _mm_blendv_epi8(*w, _mm_set1_epi32(k), _mm_castps_si128(_mm_cmplt_ps(e, *b)));
+            *b = _mm_min_ps(e, *b);
+        };
+        auto sum = [](__m128 v) {
+            const __m128 pair = _mm_add_ps(v, _mm_movehl_ps(v, v));
+            return _mm_cvtss_f32(_mm_add_ss(pair, _mm_shuffle_ps(pair, pair, 1)));
+        };
+        for (int k : kOwnNumber)
+            add(k, &best, &which);
+        __m128 exact = best;
+        __m128i with_exact = which;
+        add(kChroma1, &best, &which);
+        add(kExact, &exact, &with_exact);
+        cost = sum(best);
+        const float other = sum(exact);
+        if (other < cost) {
+            cost = other;
+            which = with_exact;
         }
-        const __m128 pair = _mm_add_ps(best, _mm_movehl_ps(best, best));
-        cost = _mm_cvtss_f32(_mm_add_ss(pair, _mm_shuffle_ps(pair, pair, 1)));
         which = _mm_shuffle_epi8(which, _mm_setr_epi8(0, 4, 8, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1));
         const int packed = _mm_cvtsi128_si32(which);
         std::memcpy(c.kind, &packed, 4);
     } else
 #endif
     {
-        float best[4];
+        float best[4], exact[4];
+        uint8_t with_exact[4];
+        auto add = [&](int k, int i, float *b, uint8_t *w) {
+            const float e = t.error[k][i] + price * kBytes[k];
+            if (e < b[i]) {
+                b[i] = e;
+                w[i] = (uint8_t)k;
+            }
+        };
         for (int i = 0; i < 4; i++) {
             best[i] = t.error[0][i] + price * 4;
-            for (int k = 1; k < kKinds; k++) {
-                const float e = t.error[k][i] + price * kBytes[k];
-                if (e < best[i]) {
-                    best[i] = e;
-                    c.kind[i] = (uint8_t)k;
-                }
-            }
+            for (int k : kOwnNumber)
+                add(k, i, best, c.kind);
+            exact[i] = best[i];
+            with_exact[i] = c.kind[i];
+            add(kChroma1, i, best, c.kind);
+            add(kExact, i, exact, with_exact);
         }
         cost = (best[0] + best[2]) + (best[1] + best[3]);
+        const float other = (exact[0] + exact[2]) + (exact[1] + exact[3]);
+        if (other < cost) {
+            cost = other;
+            std::memcpy(c.kind, with_exact, 4);
+        }
     }
     if (t.flat_error > cost)
         c.bytes = 4 * (texels(c.kind[0]) + texels(c.kind[1]) + texels(c.kind[2]) + texels(c.kind[3]));
@@ -986,10 +1025,12 @@ uint32_t TileCoder::encode(const uint8_t *atlas, size_t i, uint32_t at, uint8_t 
 {
     const Tile &t = tiles_[i];
     if (!t.chosen.bytes)
-        return kFlatTile | t.flat[0] | (uint32_t)t.flat[1] << 8 | (uint32_t)t.flat[2] << 16;
-    uint32_t header = at;
-    for (uint32_t p = 0; p < 4; p++)
-        header |= (uint32_t)t.chosen.kind[p] << (19 + 3 * p);
+        return t.flat[0] | (uint32_t)t.flat[1] << 8 | (uint32_t)t.flat[2] << 16;
+    uint32_t header = (at + kTileDataBias) << 13;
+    for (uint32_t p = 0; p < 4; p++) {
+        const uint32_t kind = t.chosen.kind[p];
+        header |= kind == kExact ? kExactBit | (uint32_t)kChroma1 << (3 * p) : kind << (3 * p);
+    }
     const uint8_t *early = t.early.bytes ? &early_[t.at] : nullptr;
     if (early && !std::memcmp(t.chosen.kind, t.early.kind, 4)) {
         std::memcpy(out, early, t.chosen.bytes);
@@ -1042,26 +1083,29 @@ vec3 tile_yuv(ivec2 p) {
     ivec2 t = p >> 4;
     if (u_bank > 0.5) t.x += (int(u_size.x) + 15) >> 4;
     uint h = word(t);
-    if (h >> 31 != 0u) return colour(h);
+    if (h >> 24 == 0u) return colour(h);
     int part = ((p.y >> 3) & 1) * 2 + ((p.x >> 3) & 1);
-    int i = int(h & 0x7ffffu);
-    uint kinds = h >> 19;
+    int i = int(h >> 13) - 2048;
+    bool exact = (h >> 12 & 1u) != 0u;
+    uint kinds = h;
     for (int q = 0; q < part; q++) {
-        i += int((0xfbc86421u >> (4u * (kinds & 7u))) & 15u);
+        uint k = kinds & 7u;
+        i += exact && k == 6u ? 24 : int((0xfbc86421u >> (4u * k)) & 15u);
         kinds >>= 3;
     }
     int kind = int(kinds & 7u);
     ivec2 q = p & 7;
     if (kind >= 6) {
         int bits = kind == 6 ? 1 : 3;
-        float k = place(i, 272 + (q.y * 8 + q.x) * bits, bits);
         uint e = at(i + 8);
+        float y = exact && kind == 6 ? byte_of(at(i + 8 + q.y * 2 + (q.x >> 2)), q.x & 3)
+            : mix(byte_of(e, 0), byte_of(e, 1), place(i, 272 + (q.y * 8 + q.x) * bits, bits));
         int r = q.y >> 1, c = q.x >> 1;
         int r2 = clamp(r + (q.y & 1) * 2 - 1, 0, 3), c2 = min(c + (q.x & 1), 3);
         uint u = at(i + r), u2 = at(i + r2), v = at(i + 4 + r), v2 = at(i + 4 + r2);
         vec2 near = vec2(byte_of(u, c) + byte_of(u, c2), byte_of(v, c) + byte_of(v, c2));
         vec2 far = vec2(byte_of(u2, c) + byte_of(u2, c2), byte_of(v2, c) + byte_of(v2, c2));
-        return vec3(mix(byte_of(e, 0), byte_of(e, 1), k), near * 0.375 + far * 0.125);
+        return vec3(y, near * 0.375 + far * 0.125);
     }
     int side = 8, bits = kind - 1;
     if (kind == 5) {
@@ -1122,19 +1166,20 @@ struct Reader {
     void yuv(uint32_t across, unsigned bank, uint32_t x, uint32_t y, float o[3]) const
     {
         const uint32_t h = word(x / 16 + (bank ? across : 0), y / 16);
-        if (h & kFlatTile) {
+        if (!(h >> 24)) {
             for (uint32_t c = 0; c < 3; c++)
                 o[c] = byte_of(h, c);
             return;
         }
-        uint32_t i = h & 0x7ffff, kinds = h >> 19;
-        for (uint32_t q = (y >> 3 & 1) * 2 + (x >> 3 & 1); q; q--, kinds >>= 3)
-            i += texels(kinds & 7);
-        const uint32_t kind = kinds & 7;
+        const uint32_t part = (y >> 3 & 1) * 2 + (x >> 3 & 1), kind = kind_of(h, part);
+        uint32_t i = tile_data_at(h);
+        for (uint32_t q = 0; q < part; q++)
+            i += texels(kind_of(h, q));
         uint32_t qx = x & 7, qy = y & 7;
         if (kind >= kChroma1) {
             const uint32_t bits = kind == kChroma1 ? 1 : 3, e = at(i + 8);
-            o[0] = mix(byte_of(e, 0), byte_of(e, 1), place(i, 272 + (qy * 8 + qx) * bits, bits));
+            o[0] = kind == kExact ? byte_of(at(i + 8 + qy * 2 + qx / 4), qx & 3)
+                                  : mix(byte_of(e, 0), byte_of(e, 1), place(i, 272 + (qy * 8 + qx) * bits, bits));
             const uint32_t r = qy / 2, c = qx / 2, c2 = std::min(c + (qx & 1), 3u);
             const uint32_t r2 = qy & 1 ? std::min(r + 1, 3u) : r ? r - 1 : 0;
             for (uint32_t p = 0; p < 2; p++) {
