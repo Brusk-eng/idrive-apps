@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+On iDrive 7, install the Cluster renderer update too: a moving map takes less
+of the head unit's processor.
+
 ## 0.21.12
 
 The map's exact colours go to the cluster renderer, which draws them on

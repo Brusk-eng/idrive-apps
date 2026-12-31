@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+On iDrive 7, a moving map takes less of the head unit's processor.
+
 ## 0.11.12
 
 On iDrive 7, a moving map is smoother and sharper: it is drawn in finer
