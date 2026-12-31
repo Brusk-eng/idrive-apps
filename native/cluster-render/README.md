@@ -214,9 +214,10 @@ Every client's layers on a target are drawn in that target's scene.
   a content it remembers in that slot is unmapped, even while ours is
   shown there: after a head-unit boot, a navigation map the HMI asks for
   before it is ready fails to load, its unmap hides the area, and the map
-  shows black while the KOMBI still reports it shown. When content that
-  is not ours is unmapped within 60 s of a failed fetch (and not fetched
-  since) and the shown map's slot lists it, the map is unmapped and mapped again (no
+  shows black while the KOMBI still reports it shown. The unmap can come
+  minutes later, as a route starts. When content that is not ours is
+  unmapped after a failed fetch, however long ago (and not fetched since),
+  and the shown map's slot lists it, the map is unmapped and mapped again (no
   fetch), which shows the area again; logged as `INCIDENT` lines.
 
 ### Upload budget

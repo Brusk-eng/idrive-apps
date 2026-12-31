@@ -4,6 +4,8 @@
 
 On iDrive 7, the car's badge (such as M440i) no longer covers the turn card at
 the top of the cluster map: it is hidden while the card shows there.
+On iDrive 7, install the Cluster renderer update too: the cluster map no longer
+goes black when you start a route more than a minute after starting the car.
 
 ## 0.21.8
 
