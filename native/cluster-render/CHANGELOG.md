@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+On iDrive 7, a moving map is smoother and sharper: it is drawn in finer
+detail while it moves, and updates more often when little upload is to
+spare. Its colours are drawn as the phone sent them.
+
 ## 0.11.11
 
 On iDrive 7, the map takes its place on the cluster at once when BMW's own map

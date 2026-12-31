@@ -1595,7 +1595,7 @@ static void repeats()
         const std::string st = r.svc->server().status_text(r.now);
         const std::vector<const Layer *> v = r.svc->compositor().layers();
         ok("shared frames: each frame through the layer's buffer, shown and written",
-           has(st, "6 frames through its shared buffer of 2 slots") && ea.layer[map] == "shown" && v.size() == 1 &&
+           has(st, "6 frames through its shared buffer of 3 slots") && ea.layer[map] == "shown" && v.size() == 1 &&
                static_cast<const VideoLayer *>(v[0])->video().map_updates &&
                v[0]->write_stats().frames >= 1 && a.latest(map, &got) && got == last);
         /* Legacy JSON "slot" notification stays accepted for older clients. */

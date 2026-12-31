@@ -85,7 +85,7 @@ struct VideoOptions {
     unsigned level_bits = 2, dirty_threshold = 8, settle_ms = 1000;
     bool pan_blocks = true;
     unsigned stall_ms = 6000;
-    /* Every write as packed 4x4 blocks, never the exact atlas (PROTOCOL.md);
+    /* Every write packed, never the exact atlas (PROTOCOL.md);
      * sent only when set, to a service whose hello takes it
      * (Client::takes_always_packed). */
     bool always_packed = false;
@@ -712,7 +712,8 @@ private:
         int last_slot = -1;
         enum State { Asked, Ok, Refused } state = Asked;
     };
-    static const unsigned kShmSlots = 2;
+    /* One the service shows, one that waits, and one to write. */
+    static const unsigned kShmSlots = 3;
     std::map<uint32_t, Shm> shm_;
     std::set<uint32_t> shm_due_;    /* video layers whose buffer is still to be made and sent */
     int cur_fd_ = -1;               /* a buffer's descriptor, ours until it goes with cur_'s first byte */

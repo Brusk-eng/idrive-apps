@@ -85,7 +85,7 @@ each faded on its own; outside fades they look as drawn on their own,
 unless another layer is between two overlapping translucent ones in the
 stack. They are written as
 one video: while any of them moves faster than the upload budget covers,
-all of them go as packed 4x4 blocks. A shared video moved or shown again
+all of them go packed. A shared video moved or shown again
 appears at its new place with the write that puts its pixels there, never
 before.
 A target's videos starting or stopping sharing rewrites its video whole, as
@@ -128,12 +128,12 @@ Kind fields:
 |---|---|---|---|
 | video | `vw`, `vh` | 1088, 480 | the frame size; width a multiple of 4, height even, up to 1920x720 |
 | | `fps` | 30 | updates a second at most (0: no clock) |
-| | `level_bits` | 2 | low bits of each level rounded away (0-3) |
+| | `level_bits` | 2 | low bits of each level that make no difference (0-3): levels equal once rounded to multiples of 2^`level_bits` are the same picture. Drawn exact where packed video goes as tiles (README.md "Upload budget"), rounded elsewhere |
 | | `dirty_threshold` | 8 | tiles differing by at most this many levels are not written (0-64) |
 | | `settle_ms` | 1000 | such a tile is written after this long anyway (0: never) |
 | | `map_updates` | 0 | optional map hint for sparse updates, paced refinement and shared-frame coalescing. Older services ignore it. |
-| | `pan_blocks` | 1 | fast motion as packed 4x4 blocks |
-| | `always_packed` | 0 | optional; 1: every write as packed 4x4 blocks, never the exact atlas. Each update is planned as an exact one (`dirty_threshold`, `settle_ms`, the tiles), and only the blocks in its tiles that changed are written, in place; the whole packed buffer goes only with the layer's first write in a scene or after a failed one, and a still picture writes nothing. Needs `pan_blocks` 1 and `vh` a multiple of 4, else it is off. A target's shared video has it only when all of its videos do. Send it only to a service whose hello has `always_packed` 1 (a service without it ignores it and writes the layer exact); a layer without it is written exact |
+| | `pan_blocks` | 1 | fast motion packed: as tiles on iDrive 7, else as 4x4 blocks, which need `vh` a multiple of 4 |
+| | `always_packed` | 0 | optional; 1: every write packed as `pan_blocks` packs, never the exact atlas. Each update is planned as an exact one (`dirty_threshold`, `settle_ms`, the tiles), and only what changed in its tiles is written; the whole picture goes only with the layer's first write in a scene, or as blocks after a failed one, and a still picture writes nothing. Off where `pan_blocks` is. A target's shared video has it only when all of its videos do. Send it only to a service whose hello has `always_packed` 1 (a service without it ignores it and writes the layer exact); a layer without it is written exact |
 | | `stall_ms` | 6000 | no frame for this long: the layer is stalled (not drawn) |
 | | `fresh_ms` | 0 | optional, 0-1000; when the target is written again after it was not (parked, waiting, locked, released), a frame that came before, once the layer has written one, waits up to this long for a newer frame before it is written, so a client that sends its newest picture when its layer is shown again (the `layer` event) is drawn with that first, never with an older one, unless the target waits on this layer meanwhile (tiles of it that a change uncovers, its buffer left half written): then the older frame is written at once, so the target's other layers are never held up. Not for a video drawn through its target's composite. Send it only to a service whose hello has `fresh_ms` 1 (a service without it ignores it) |
 | image | `iw`, `ih` | the rect | the image size, up to 1920x720 |
@@ -190,17 +190,20 @@ the asset's buffer does not hold them whole.
 
 ### Shared frames
 
-A video layer's frames can go through a buffer both sides map, in place of
-the whole atlas on the socket (Linux only). The buffer is a memfd sealed
-against shrinking (`F_SEAL_SHRINK`), of 64 bytes and then `slots` slots of
-one whole atlas each; its first bytes are one 32-bit word a slot, 1 while
-the slot holds a frame the service has not taken. The client sends `shm`
-with the descriptor once a layer is made, and uses the buffer once the
-service's `shm` event has `ok` 1. For a frame it picks a slot whose word is
-0, sets the word to 1, writes the atlas and sends `slot`; the service sets
-the word to 0 once it has copied or superseded the frame. With the map
-hint and at least two slots it can hold the newest slot until upload is due. With no slot free, or before `ok`, a
-frame goes whole as an `F` frame. A `shm` for a layer that has one replaces
+A video layer's frames can go through a buffer both sides map, in place
+of the whole atlas on the socket (Linux only). The buffer is a memfd
+sealed against shrinking (`F_SEAL_SHRINK`), of 64 bytes and then `slots`
+slots of one whole atlas each; its first bytes are one 32-bit word a
+slot, 1 while the slot holds a frame the service has not taken. The
+client sends `shm` with the descriptor once a layer is made, and uses
+the buffer once the service's `shm` event has `ok` 1. For a frame it
+picks a slot whose word is 0, sets the word to 1, writes the atlas and
+sends `slot`; the service sets the word to 0 once it has copied or
+superseded the frame. With the map hint and at least two slots it can
+hold the newest slot until upload is due. With at least three it can
+hold two for as long as it likes: the newest, and the one whose frame
+its picture was made from. With no slot free, or before `ok`, a frame
+goes whole as an `F` frame. A `shm` for a layer that has one replaces
 it; dropping the layer ends it.
 
 ### Choosing a pixel format

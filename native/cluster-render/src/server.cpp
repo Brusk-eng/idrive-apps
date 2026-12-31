@@ -1554,8 +1554,12 @@ void Server::handle_slot(Client &c, uint32_t ref, Layer *l, unsigned k, int64_t 
         auto *video = static_cast<VideoLayer *>(l);
         if (buf.slots > 1 && video->video().map_updates && !video->source() &&
             __atomic_load_n(busy, __ATOMIC_ACQUIRE)) {
-            // The mapping can be replaced while its last frame is waiting.
-            video->offer(px, now_ms, std::shared_ptr<uint32_t>(buf.map, busy));
+            /* The mapping can be replaced while the layer holds a slot of it.
+             * The layer keeps at most two: the client needs one more. */
+            const std::shared_ptr<uint8_t> map = buf.map;
+            video->offer(std::shared_ptr<const uint8_t>(
+                             px, [map, busy](const uint8_t *) { __atomic_store_n(busy, 0u, __ATOMIC_RELEASE); }),
+                         now_ms, buf.slots > 2);
         } else {
             video->offer(px, now_ms);
             __atomic_store_n(busy, 0u, __ATOMIC_RELEASE);
