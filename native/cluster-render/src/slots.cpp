@@ -1352,7 +1352,7 @@ void SlotManager::take_over(int i, int64_t now_ms)
     t.lock_takeover = false;
     t.takeovers++;
     t.takeovers_total++;
-    t.takeover_sent_ms = now_ms;
+    t.takeover_sent_ms = t.insist_ms = now_ms;
     t.takeover_ms = now_ms + gap;
     auto list = [](const std::vector<SlotInfo> &rows) {
         std::string s;
@@ -1976,6 +1976,10 @@ void SlotManager::tick(int64_t now_ms)
             }
             poll_slots = true;
             take_over(i, now_ms);
+            if (now_ms - t.takeover_sent_ms < kInsistForMs && now_ms - t.insist_ms >= kInsistMs) {
+                port_->insist(spec);
+                t.insist_ms = now_ms;
+            }
             break;
         case TargetState::Shown:
             if (!t.wanted) {
@@ -2093,6 +2097,8 @@ int64_t SlotManager::wake_in_ms(int64_t now_ms) const
         case TargetState::Parked:
             if (specs_[i].take_over_stock && t.contend)
                 at(t.takeover_ms);
+            if (now_ms - t.takeover_sent_ms < kInsistForMs)
+                at(t.insist_ms + kInsistMs);
             at(slot_poll_ms_);
             break;
         case TargetState::Lingering: at(t.since_ms + specs_[i].linger_ms); break;

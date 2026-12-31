@@ -105,6 +105,7 @@ public:
     bool remap(const TargetSpec &t, int64_t now_ms) override;
     bool confirmed(const TargetSpec &t) const override { return !pending_.count(t.scene_id); }
     void take_over(const TargetSpec &t, uint64_t content) override;
+    void insist(const TargetSpec &t) override;
     void refresh_slots() override { wire_->slots(); }
     bool remind(const TargetSpec &t, int64_t now_ms) override;
     int64_t accepted_ms(const TargetSpec &t) const override
@@ -184,6 +185,7 @@ private:
     struct Reply {
         uint64_t scene = 0;
         uint64_t handle = 0;    /* take-over unmap: the HMI's handle */
+        bool insisted = false;  /* one of insist()'s many: not logged */
     };
     std::map<std::pair<uint16_t, uint16_t>, Reply> replies_;   /* method, session */
     void remember_reply(uint16_t method, uint16_t session, const Reply &reply);

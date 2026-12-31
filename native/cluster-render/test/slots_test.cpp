@@ -866,7 +866,15 @@ static void take_over()
     r.m.tick(r.now);
     ok("contending, parked behind the stock map: it is unmapped as the HMI at once",
        calls_are("take over map 0x1000300; slots?"));
-    ok("the next take-over wakes the loop", r.m.wake_in_ms(r.now) == 1500);
+    ok("asking for ours again wakes the loop", r.m.wake_in_ms(r.now) == SlotManager::kInsistMs);
+    {
+        Rig w;
+        park(w, true);
+        w.m.tick(w.now);
+        w.run(SlotManager::kInsistForMs, 5);
+        ok("  then the next take-over does", w.m.wake_in_ms(w.now) == 1500 - SlotManager::kInsistForMs);
+        joined();
+    }
     /* The stock map stays on top: the take-overs back off. */
     const int64_t gaps[] = {1500, 1500, 1500, 1500, 10000, 30000, 30000};
     bool spaced = true;
