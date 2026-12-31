@@ -182,7 +182,10 @@ Every client's layers on a target are drawn in that target's scene.
   service covers that slot with an empty scene, so the box is hidden while
   the map shows. BMW's seat-belt warning takes priority. The hold resumes
   when the warning clears and the box returns. A layer on `map` with
-  `guide_hold` 0 keeps the box shown.
+  `guide_hold` 0 keeps the box shown. With no box the slot is left alone,
+  and the cluster draws the car's badge (an M emblem, the eDrive logo) at the
+  top of the map. A layer on `map` with `hide_badge` 1 has the slot covered
+  then too, while the layer wants the map, so the badge is hidden.
   A car that needs a fixed slot sets `guide_slots = 0x103` (or any slot) in
   `cluster-render.local.conf`.
 - **Scene ids** come from `scene_ids_allowed`: `map` 0x010004f0, the guide

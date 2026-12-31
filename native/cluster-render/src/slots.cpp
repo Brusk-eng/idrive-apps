@@ -265,7 +265,8 @@ bool SlotManager::yields(int i, int64_t now_ms)
     return true;
 }
 
-void SlotManager::want(int i, bool wanted, bool contend, bool guide_hold, bool yield, bool preload, bool remember)
+void SlotManager::want(int i, bool wanted, bool contend, bool guide_hold, bool yield, bool preload, bool remember,
+                       bool hide_badge)
 {
     t_[i].wanted = wanted && !t_[i].refused;
     t_[i].contend = t_[i].wanted && contend;
@@ -275,6 +276,7 @@ void SlotManager::want(int i, bool wanted, bool contend, bool guide_hold, bool y
             port_->set_remember(specs_[i].content, remember);
     }
     t_[i].guide_hold = guide_hold;
+    t_[i].hide_badge = hide_badge;
     t_[i].yield = yield;
     t_[i].preload = preload && !t_[i].refused;
 }
@@ -311,6 +313,10 @@ void SlotManager::follow(int64_t now_ms)
                      declined ? "not held: a layer of the target it follows has guide_hold 0"
                               : "held again while the target it follows is shown");
         t.declined = declined;
+        const bool badge = lead >= 0 && t_[lead].hide_badge;
+        if (badge && !specs_[i].slot)
+            if (const uint64_t to = enabled_slot(i))
+                move_hold(i, to, "the first of the box's slots the slot table reports enabled", now_ms);
         /* The box mapped in the slot, or, while held, within kNotMappedMs of
          * the last pass it was: a take-over's unmap and the HMI's map again
          * behind ours are reported apart. */
@@ -318,12 +324,18 @@ void SlotManager::follow(int64_t now_ms)
         if (mapped)
             t.box_ms = now_ms;
         /* Kept through a lock: the lock unmapped the box with ours. */
-        const bool boxed = mapped || t.kept || (t.requested && t.box_ms >= 0 && now_ms - t.box_ms < kNotMappedMs);
-        if (boxed != t.boxed)
+        const bool boxed = mapped || (t.kept && t.boxed) ||
+                           (t.requested && t.box_ms >= 0 && now_ms - t.box_ms < kNotMappedMs);
+        const bool badge_only = badge && !boxed;
+        if (boxed != t.boxed || badge_only != t.badge_only)
             log_info("target %s: %s; slot 0x%llx %s", specs_[i].name.c_str(),
-                     boxed ? "the box is mapped: held while the map is shown" : "no box mapped: not held",
+                     boxed               ? "the box is mapped: held while the map is shown"
+                     : !badge_only       ? "no box mapped: not held"
+                     : !specs_[i].slot   ? "no box mapped, none of its slots enabled: the car's badge stays"
+                                         : "no box mapped: held to hide the car's badge",
                      (unsigned long long)specs_[i].slot, rows_text(specs_[i].slot).c_str());
         t.boxed = boxed;
+        t.badge_only = badge_only;
         /* While the map is kept through a lock or mapped again after it, a
          * hold stays held only when that lock took it too: kept, mapped
          * again since, or its own slot locked with its loss still to come. */
@@ -335,7 +347,7 @@ void SlotManager::follow(int64_t now_ms)
         const bool lead_on = lead >= 0 && (t_[lead].status.state == TargetState::Shown ||
                                            (t.requested && reshowing(lead)) ||
                                            (lead_kept && (t.kept || (t.requested && (t.lock_hold || locked(i))))));
-        const bool shown = lead_on && !declined && boxed;
+        const bool shown = lead_on && (boxed ? !declined : badge_only && specs_[i].slot);
 
         SlotInfo row;
         const uint64_t y = yield_to(i, &row);
@@ -441,6 +453,14 @@ uint64_t SlotManager::reported_slot(int i, const std::map<uint64_t, std::vector<
         *why = b;
         return box->slot;
     }
+    return 0;
+}
+
+uint64_t SlotManager::enabled_slot(int i) const
+{
+    for (uint64_t id : specs_[i].table_slots)
+        if (slot_status(id) > 0)
+            return id;
     return 0;
 }
 
@@ -1120,7 +1140,8 @@ void SlotManager::remap(int i, int64_t now_ms)
     if (!spec.follows.empty()) {
         t.ahead.clear();
         note_ahead(i);
-        t.box_ms = now_ms;   /* the HMI maps its box again with the unlock */
+        if (t.boxed)
+            t.box_ms = now_ms;   /* the HMI maps its box again with the unlock */
     }
     set(i, TargetState::Acquiring, Holder::None, "", now_ms);
 }
@@ -1225,7 +1246,8 @@ void SlotManager::on_shown(uint64_t scene_id, int64_t now_ms)
     charge_resend(i, now_ms);
     if (t_[i].park_loss == ParkLoss::Pending) {
         SlotInfo row;
-        if (yield_to(i, &row) != kGuideWarning)
+        /* With no box, only a warning hides it: nothing took the slot. */
+        if (!t_[i].badge_only && yield_to(i, &row) != kGuideWarning)
             note_loss(i, "parked again behind other content", t_[i].since_ms);
     }
     t_[i].unmapped_ms = -1;

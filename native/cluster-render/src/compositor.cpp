@@ -2284,6 +2284,7 @@ bool Compositor::arrangement_needed(int64_t now_ms) const
         if (p.klass != s.klass || p.z != s.z || p.others_fps != s.others_fps || p.visible != s.visible ||
             p.exclusive != s.exclusive || p.prewarm != s.prewarm || p.preload != s.preload ||
             p.contend != s.contend || p.guide_hold != s.guide_hold || p.yield != s.yield || p.remember != s.remember ||
+            p.hide_badge != s.hide_badge ||
             l.ready(now_ms) != s.ready || (l.on_display() && !e.fx_wait) != s.shown || !l.refusal().empty() != s.refused)
             return true;
         if (!e.binds.empty() && (assets_have(e) != s.have || assets_clean(e) != s.clean ||
@@ -2337,6 +2338,7 @@ void Compositor::arrange(int64_t now_ms)
             s.guide_hold = p.guide_hold;
             s.yield = p.yield;
             s.remember = p.remember;
+            s.hide_badge = p.hide_badge;
             s.ready = l.ready(now_ms);
             s.shown = l.on_display() && !e.fx_wait;   /* waiting for its shaders: not on the display */
             s.refused = !l.refusal().empty();
@@ -2357,6 +2359,7 @@ void Compositor::arrange(int64_t now_ms)
             it.guide_hold = p.guide_hold;
             it.yield = p.yield;
             it.remember = p.remember;
+            it.hide_badge = p.hide_badge;
             it.shown = s.shown;
             items.push_back(it);
         }
@@ -2378,7 +2381,8 @@ void Compositor::arrange(int64_t now_ms)
             t.arr.contend = t.arr.contend || scenes_[sc].contend;
         }
         fade((int)ti, t, now_ms);
-        slots_->want((int)ti, t.arr.wanted, t.arr.contend, t.arr.guide_hold, t.arr.yield, t.arr.preload, t.arr.remember);
+        slots_->want((int)ti, t.arr.wanted, t.arr.contend, t.arr.guide_hold, t.arr.yield, t.arr.preload, t.arr.remember,
+                     t.arr.hide_badge);
         if (!t.graph)
             continue;
         const bool cv = t.composite && t.composite->attached();
@@ -2551,6 +2555,7 @@ void Compositor::fade(int ti, Target &t, int64_t now_ms)
             t.arr.contend = t.last_contend;
             t.arr.guide_hold = t.last_guide_hold;
             t.arr.yield = t.last_yield;
+            t.arr.hide_badge = t.last_hide_badge;
         }
     }
     if (t.arr.wanted && !t.fading_out) {
@@ -2558,6 +2563,7 @@ void Compositor::fade(int ti, Target &t, int64_t now_ms)
         t.last_contend = t.arr.contend;
         t.last_guide_hold = t.arr.guide_hold;
         t.last_yield = t.arr.yield;
+        t.last_hide_badge = t.arr.hide_badge;
     }
     /* The layers get it by steps, each in the target's next flush; 0 and 1
      * go at once. */

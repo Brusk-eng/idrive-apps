@@ -531,6 +531,7 @@ std::vector<std::pair<std::string, std::string>> Client::fields(const char *op, 
         {"prewarm", flag(lo.prewarm)},   {"preload", flag(lo.preload)},
         {"contend", flag(lo.contend)},   {"guide_hold", flag(lo.guide_hold)},
         {"yield", flag(lo.yield)},       {"remember", flag(lo.remember)},
+        {"hide_badge", flag(lo.hide_badge)},
         {"opacity", num(lo.opacity)}};
     if (lo.w && lo.h) {
         kv.push_back({"w", num(lo.w)});

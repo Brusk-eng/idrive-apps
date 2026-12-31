@@ -345,13 +345,15 @@ void MapFeed::sync_card()
     /* The card never asks for the slot, holds it, holds BMW's turn box
      * hidden or keeps the target over the HMI's pop-ups: the video alone
      * decides (the renderer ORs contend and ANDs guide_hold and yield over
-     * a target's layers). */
+     * a target's layers). At the top it lies where the cluster draws the
+     * car's badge, which it has hidden. */
     cr::LayerOptions lo;
     lo.target = lo_.target;
     lo.klass = lo_.klass;
     lo.z = lo_.z + 1;
     lo.contend = false;
     lo.guide_hold = true;
+    lo.hide_badge = !card_bottom_anchor_;
     lo.yield = true;
     lo.x = lo_.x + card_x_;
     lo.y = lo_.y + card_y_;
