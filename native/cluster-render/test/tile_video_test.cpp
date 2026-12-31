@@ -270,25 +270,31 @@ static void test_pan()
     Bytes f((size_t)W * H * 3 / 2, 128);
     p.layer.offer(f.data(), p.now);
     p.attach(&p.g);
-    bool tiles = false, stable = true;
-    for (int i = 0; i < 36; i++) {
-        const size_t first = i >= 12 && i < 24 ? 320 : 96;
-        if (i % 7 == 6)
-            f[0] ^= 64;   /* the marker alone, for one frame */
-        else
-            std::fill(f.begin() + W * first, f.begin() + W * H, 40 + 16 * (i % 12));
-        p.layer.offer(f.data(), p.now);
-        p.run(34, &p.g);
-        stable = stable && (Play::tiles(&p.g) || !tiles);
-        tiles = Play::tiles(&p.g);
+    /* The ground's first row: half of the picture changes, then less. */
+    for (const size_t poor : {320, 384, 448}) {
+        bool tiles = false, stable = true;
+        const size_t before = p.frames;
+        for (int i = 0; i < 48; i++) {
+            const size_t first = i >= 12 && i < 36 ? poor : 96;
+            if (i % 7 == 6)
+                f[0] ^= 64;   /* the marker alone, for one frame */
+            else
+                std::fill(f.begin() + W * first, f.begin() + W * H, 40 + 16 * (i % 12));
+            p.layer.offer(f.data(), p.now);
+            p.run(34, &p.g);
+            stable = stable && (Play::tiles(&p.g) || !tiles);
+            tiles = Play::tiles(&p.g);
+        }
+        char b[120];
+        std::snprintf(b, sizeof b, "a pan over poorer ground, %zu rows of it: tiles all along, every frame", H - poor);
+        ok(b, tiles && stable && p.frames - before == 48);
+        for (int i = 0; i < 10; i++) {
+            f[0] ^= 64;
+            p.layer.offer(f.data(), p.now);
+            p.run(34, &p.g);
+        }
+        ok("  then a marker alone: the exact picture", !Play::tiles(&p.g) && Play::rgb(&p.g) == exact_rgb(f, W, H));
     }
-    ok("a pan over poorer ground: tiles all along, every frame", tiles && stable && p.frames == 36);
-    for (int i = 0; i < 10; i++) {
-        f[0] ^= 64;
-        p.layer.offer(f.data(), p.now);
-        p.run(34, &p.g);
-    }
-    ok("  then a marker alone: the exact picture", !Play::tiles(&p.g) && Play::rgb(&p.g) == exact_rgb(f, W, H));
 }
 
 static void test_held()

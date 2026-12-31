@@ -43,6 +43,9 @@ public:
     /* Marks those the last mark() found to differ, but by no more. */
     void mark_near();
     void mark_all();
+    /* The marked tiles lie in at most a twelfth of the picture's 64x64
+     * parts: a marker moves, not the map. */
+    bool few_marked() const;
 
     /* The least limit plan() takes: twice every header. */
     size_t least_limit() const { return tiles() * 8; }

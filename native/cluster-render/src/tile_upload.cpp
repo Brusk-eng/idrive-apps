@@ -82,6 +82,15 @@ size_t TileUpload::mark(const std::vector<PixelRect> &rects, const uint8_t *was,
     return (size_t)std::count(changed_.begin(), changed_.end(), 1);
 }
 
+bool TileUpload::few_marked() const
+{
+    const uint32_t pw = (across_ + 3) / 4, ph = (down_ + 3) / 4;
+    std::vector<uint8_t> part(pw * ph, 0);
+    for (uint32_t t = 0; t < tiles(); t++)
+        part[t / across_ / 4 * pw + t % across_ / 4] |= changed_[t];
+    return (size_t)std::count(part.begin(), part.end(), 1) * 12 <= part.size();
+}
+
 void TileUpload::copy_coded(uint8_t *dst, const uint8_t *src)
 {
     stale_.assign(tiles(), 0);

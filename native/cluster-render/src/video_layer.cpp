@@ -950,7 +950,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         if (tiles_) {
             n = mark_tiles(all, false);
             everywhere = n * 4 >= tiles_->tiles();   /* flat ground does not show that it moves */
-            small = !everywhere;
+            small = tiles_->few_marked();
             much = n * crk::kVideoTile * crk::kVideoTile * 3 / 2 > tile_limit();
         } else {
             const UploadPlan m = motion_.plan(block_src_.data(), front_.data(), now_ms, nullptr, nullptr, false);
