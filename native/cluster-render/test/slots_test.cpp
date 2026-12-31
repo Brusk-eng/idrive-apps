@@ -732,6 +732,8 @@ static void parked_then_shown()
                                                      u.m.status(0).reason == "parked behind stock");
 }
 
+static std::string logged();
+
 /* Hidden slot: on the car after a head-unit boot, ours shown in 0x100 first,
  * then the HMI's map fetch failed and the KOMBI unmapped it, which hid the
  * slot (slots.h). Ours goes out and back in once, mapped again only after
@@ -775,11 +777,6 @@ static void hidden_slot()
     u.m.on_other_unmapped(kHmiMap, u.now);
     ok("the HMI's parked map unmapped with no failed fetch: ours left alone",
        calls_are("") && u.state(0) == TargetState::Shown);
-    u.m.on_other_fetch_failed(kHmiMap, u.now);
-    u.now += SlotManager::kHiddenWindowMs + 1;
-    u.m.on_other_unmapped(kHmiMap, u.now);
-    ok("unmapped longer than kHiddenWindowMs after its failed fetch: ours left alone",
-       calls_are("") && u.state(0) == TargetState::Shown);
     u.m.on_other_fetch_failed(kStockMap, u.now);
     u.m.on_other_unmapped(kStockMap, u.now);
     ok("a content our slot does not list: ours left alone", calls_are("") && u.state(0) == TargetState::Shown);
@@ -788,6 +785,59 @@ static void hidden_slot()
     u.m.on_other_unmapped(kHmiMap, u.now);
     ok("fetched after its failed fetch, then unmapped: ours left alone",
        calls_are("") && u.state(0) == TargetState::Shown);
+
+    /* The route set long after the boot: its unmap comes then. */
+    for (const int64_t ms : {(int64_t)142691, (int64_t)3600000}) {
+        const std::string after = std::to_string(ms / 1000) + " s after its fetch failed";
+        Rig l;
+        shown(l);
+        l.rows(kMapSlot, 2, {{kHmiMap, 3}, {kMapScene, 1}});
+        l.m.on_other_fetch_failed(kHmiMap, l.now);
+        l.run(ms - ms % 1000, 1000);
+        l.now += ms % 1000;
+        l.rows(kMapSlot, 2, {{kHmiMap, 0}, {kMapScene, 1}});
+        joined();
+        logged();
+        l.m.on_other_unmapped(kHmiMap, l.now);
+        ok(("unmapped " + after + ": ours unmapped, kept fetched").c_str(),
+           calls_are("unmap map") && l.state(0) == TargetState::Loaded);
+        ok("  the log says how long after", logged().find("INCIDENT target map hidden: the display unmapped 0x1000300 " +
+                                                          std::to_string(ms) + " ms after its fetch failed") !=
+                                                std::string::npos);
+        l.rows(kMapSlot, 2, {{kHmiMap, 0}, {kMapScene, 0}});
+        l.run(20);
+        ok("  and mapped again", calls_are("remap map") && l.state(0) == TargetState::Acquiring);
+        l.rows(kMapSlot, 2, {{kHmiMap, 0}, {kMapScene, 1}});
+        l.m.on_shown(kMapScene, l.now);
+        l.run(ms, 1000);
+        joined();
+        l.m.on_other_unmapped(kHmiMap, l.now);
+        ok("  once for that failure", calls_are("") && l.state(0) == TargetState::Shown);
+        l.m.on_other_fetch_failed(kHmiMap, l.now);
+        l.run(ms, 1000);
+        l.m.on_other_fetched(kHmiMap);
+        l.run(ms, 1000);
+        joined();
+        l.m.on_other_unmapped(kHmiMap, l.now);
+        ok("  fetched in between: ours left alone", calls_are("") && l.state(0) == TargetState::Shown);
+    }
+
+    Rig g;
+    shown(g);
+    g.m.on_other_fetch_failed(kHmiMap, g.now);
+    g.port.up = false;
+    g.m.on_availability(false, g.now);
+    g.run(5000);
+    g.port.up = true;
+    g.m.on_availability(true, g.now);
+    g.run(5000);
+    g.rows(kMapSlot, 2, {{kHmiMap, 3}, {kMapScene, 1}});
+    g.m.on_shown(kMapScene, g.now);
+    g.run(1000);
+    joined();
+    g.m.on_other_unmapped(kHmiMap, g.now);
+    ok("the display service gone and back since its failed fetch: ours left alone",
+       calls_are("") && g.state(0) == TargetState::Shown);
 
     Rig d;
     shown(d);

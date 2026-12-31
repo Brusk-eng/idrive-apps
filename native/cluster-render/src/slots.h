@@ -215,9 +215,11 @@
  *   ends in such an unmap, and the slot shows black from then on while the
  *   slot table still reports ours in the foreground (VERIFIED in the KOMBI
  *   firmware; seen on the car after a head-unit boot, when the HMI maps its
- *   navigation content before that scene is published). So when a content
- *   not ours is reported unmapped within kHiddenWindowMs of its failed
- *   fetch, with no completed fetch of it since, a shown take-over target
+ *   navigation content before that scene is published). The unmap can come
+ *   long after: on the car as a route started, up to 155 s after the failed
+ *   fetch. So when a content not ours is reported unmapped after its fetch
+ *   failed, however long ago, with no completed fetch of it since and the
+ *   display service not gone meanwhile, a shown take-over target
  *   (the map) whose slot lists it is unmapped, kept fetched, and mapped
  *   again once its row is reported unmapped (reshow()): the KOMBI sets the
  *   node visible again with that map. One failed fetch makes one reshow at
@@ -499,9 +501,6 @@ public:
      * waits for its map status, the port asking again meanwhile, and a
      * target the slot table reports unmapped waits to be mapped again. */
     static const int64_t kNotMappedMs = 3000;
-    /* A failed fetch this recent makes the content's unmap hide the slot
-     * (Hidden slot). */
-    static const int64_t kHiddenWindowMs = 60000;
     /* How often the slot manager wakes for a request the display accepted
      * (Port::remind). */
     static const int64_t kRemindMs = 250;
@@ -897,7 +896,7 @@ private:
      * nothing done: the port has lost the fetch. */
     bool unmap(int i, int64_t now_ms);
     /* A shown target out of its slot and back in (Hidden slot). */
-    void reshow(int i, uint64_t other, int64_t now_ms);
+    void reshow(int i, uint64_t other, int64_t after_ms, int64_t now_ms);
     /* Unmapped by the port, its scene kept fetched: Loaded. */
     void to_loaded(int i, int64_t now_ms);
     /* A Loading, Loaded or Waiting loaded target's tick. */
@@ -1023,7 +1022,8 @@ private:
     /* Per slot: when its latest report had it disabled (locked by the
      * display); -1: that report had it enabled. */
     std::map<uint64_t, int64_t> disabled_;
-    /* Contents not ours whose fetch failed: when (Hidden slot). */
+    /* Contents not ours whose fetch failed: when, until one completes, the
+     * content is unmapped or the display service goes (Hidden slot). */
     std::map<uint64_t, int64_t> failed_fetch_;
     uint64_t slots_seq_ = 0;   /* table reports so far */
     int64_t available_since_ms_ = -1;
