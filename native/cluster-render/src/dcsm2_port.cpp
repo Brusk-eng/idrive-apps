@@ -194,7 +194,7 @@ void Dcsm2Port::remember_reply(uint16_t method, uint16_t session, const Reply &r
 void Dcsm2Port::discard_replies(uint64_t scene, uint16_t method)
 {
     for (auto it = replies_.begin(); it != replies_.end();) {
-        if (it->second.scene == scene && (!method || it->first.first == method))
+        if (it->second.scene == scene && !it->second.insisted && (!method || it->first.first == method))
             it = replies_.erase(it);
         else
             ++it;
@@ -249,9 +249,17 @@ void Dcsm2Port::on_reply(uint16_t method, uint16_t session, bool ok, uint32_t st
     }
     const Reply reply = tracked->second;
     replies_.erase(tracked);
-    if (reply.insisted)
-        return;   /* the first map stands, whatever this one's answer */
     const uint64_t scene = reply.scene;
+    if (reply.insisted) {   /* the first map stands, whatever this one's answer */
+        auto it = contents_.find(scene);
+        const std::string refused = ok && status == dcsm::E_DCSM_OK ? std::string() : why;
+        if (it != contents_.end() && it->second.insist_refused != refused) {
+            it->second.insist_refused = refused;
+            log_info("dcsm: content 0x%llx: its map asked for again during a take-over: %s", (unsigned long long)scene,
+                     why.c_str());
+        }
+        return;
+    }
     if (reply.handle)
         log_info("dcsm: reply to the take-over unmap of 0x%llx as client 0x%llx: %s",
                  (unsigned long long)scene, (unsigned long long)reply.handle, why.c_str());

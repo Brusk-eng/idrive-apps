@@ -2098,7 +2098,7 @@ int64_t SlotManager::wake_in_ms(int64_t now_ms) const
             if (specs_[i].take_over_stock && t.contend)
                 at(t.takeover_ms);
             if (now_ms - t.takeover_sent_ms < kInsistForMs)
-                at(t.insist_ms + kInsistMs);
+                at(std::max(t.insist_ms + kInsistMs, now_ms + 1));   /* one that came due in this pass, too */
             at(slot_poll_ms_);
             break;
         case TargetState::Lingering: at(t.since_ms + specs_[i].linger_ms); break;

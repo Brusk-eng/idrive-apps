@@ -867,6 +867,7 @@ static void take_over()
     ok("contending, parked behind the stock map: it is unmapped as the HMI at once",
        calls_are("take over map 0x1000300; slots?"));
     ok("asking for ours again wakes the loop", r.m.wake_in_ms(r.now) == SlotManager::kInsistMs);
+    ok("  at once when a pass took longer than that", r.m.wake_in_ms(r.now + SlotManager::kInsistMs + 3) == 1);
     {
         Rig w;
         park(w, true);

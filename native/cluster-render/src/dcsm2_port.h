@@ -163,6 +163,7 @@ private:
         bool map_again = true;
         int64_t map_ms = 0;       /* the last map went out */
         int map_repeats = 0;
+        std::string insist_refused;   /* why the last of insist()'s was refused; empty: it was not */
     };
 
     /* What the KOMBI sent since the service started. */
@@ -185,7 +186,7 @@ private:
     struct Reply {
         uint64_t scene = 0;
         uint64_t handle = 0;    /* take-over unmap: the HMI's handle */
-        bool insisted = false;  /* one of insist()'s many: not logged */
+        bool insisted = false;  /* one of insist()'s many: logged when the answer changes */
     };
     std::map<std::pair<uint16_t, uint16_t>, Reply> replies_;   /* method, session */
     void remember_reply(uint16_t method, uint16_t session, const Reply &reply);

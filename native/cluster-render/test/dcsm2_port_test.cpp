@@ -345,20 +345,20 @@ static void basics()
 }
 
 /* The lines logged since the last call. */
-static std::vector<std::string> logged()
-{
-    static uint64_t seq;
-    std::vector<std::string> out;
-    cld::log_lines_since(&seq, &out);
-    return out;
-}
-
 static bool has(const std::string &s, const std::string &part)
 {
     if (s.find(part) != std::string::npos)
         return true;
     std::printf("     \"%s\"\n     lacks \"%s\"\n", s.c_str(), part.c_str());
     return false;
+}
+
+static std::vector<std::string> logged()
+{
+    static uint64_t seq;
+    std::vector<std::string> out;
+    cld::log_lines_since(&seq, &out);
+    return out;
 }
 
 /* The KOMBI's slot rule, as in its firmware: once a cycle it takes the map
@@ -426,9 +426,19 @@ static void take_over_wins()
     const size_t asked = (size_t)std::count_if(calls.begin(), calls.end(),
                                                [](const std::string &c) { return c.compare(0, 4, "map ") == 0; });
     ok("lost all the same: asked again for 250 ms, then not until the next take-over", asked > 10 && asked < 50);
-    calls.clear();
+    logged();
+    r.reply(dcsm::kReqMapContent, true, dcsm::E_DCSM_OK, "E_DCSM_OK");
+    ok("  an answer that takes one is not logged", logged().empty());
     r.reply(dcsm::kReqMapContent, true, dcsm::E_DCSM_PRIOTOOLOW, "E_DCSM_PRIOTOOLOW");
-    ok("  a refusal of one of them leaves ours parked", r.m.status(0).state == TargetState::Parked);
+    r.reply(dcsm::kReqMapContent, true, dcsm::E_DCSM_PRIOTOOLOW, "E_DCSM_PRIOTOOLOW");
+    std::vector<std::string> l = logged();
+    ok("  refusals leave ours parked, the reason logged once",
+       r.m.status(0).state == TargetState::Parked && l.size() == 1 && l[0].find("PRIOTOOLOW") != std::string::npos);
+    r.m.want(0, false, false);
+    r.tick();
+    logged();
+    r.reply(dcsm::kReqMapContent, true, dcsm::E_DCSM_OK, "E_DCSM_OK");
+    ok("  one answered after the release is not logged as unmatched", logged().empty());
 }
 
 static void diagnostics()
