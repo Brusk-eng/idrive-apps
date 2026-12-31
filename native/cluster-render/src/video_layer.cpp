@@ -934,25 +934,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     const std::vector<PixelRect> all{PixelRect{0, 0, p_.w, atlas_h_}};
     bool everywhere = true;   /* the picture moves, rather than a part of it */
     bool much = false;        /* and in more of it than an exact write may carry */
-    if (transient && fresh) {
-        const StageTimes::Mark tm = step_start();
-        size_t n = 0;
-        if (tiles_) {
-            n = mark_tiles(all, false);
-            everywhere = n * 4 >= tiles_->tiles();   /* flat ground does not show that it moves */
-            much = n * crk::kVideoTile * crk::kVideoTile * 3 / 2 > tile_limit();
-        } else {
-            n = motion_.plan(block_src_.data(), front_.data(), now_ms, nullptr, nullptr, false).rects.size();
-        }
-        step_end(Step::Tiles, tm);
-        if (!n) {
-            (motion_.quiet() ? quiet_ : same_)++;
-            front_pending_ = false;
-            if (!p_.map_updates || now_ms < refine_due_ms_)
-                return Stage::Idle;
-            fresh = false;
-        }
-    }
+    bool small = false;       /* a pan can end with it */
     /* The tiles that go with a picture going packed. */
     auto mark_moved = [&] {
         if (!transient) {
@@ -962,6 +944,37 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
             marked_all_ = true;
         }
     };
+    if (transient && fresh) {
+        const StageTimes::Mark tm = step_start();
+        size_t n = 0;
+        if (tiles_) {
+            n = mark_tiles(all, false);
+            everywhere = n * 4 >= tiles_->tiles();   /* flat ground does not show that it moves */
+            small = !everywhere;
+            much = n * crk::kVideoTile * crk::kVideoTile * 3 / 2 > tile_limit();
+        } else {
+            const UploadPlan m = motion_.plan(block_src_.data(), front_.data(), now_ms, nullptr, nullptr, false);
+            n = m.rects.size();
+            small = m.bytes <= MapUpload::kIndices;   /* the changed tiles fit in the indices of a full packed map */
+        }
+        step_end(Step::Tiles, tm);
+        if (!n) {
+            (motion_.quiet() ? quiet_ : same_)++;
+            front_pending_ = false;
+            if (!p_.map_updates || now_ms < refine_due_ms_)
+                return Stage::Idle;
+            fresh = false;
+        } else if ((map_banks() || (tiles_ && p_.map_updates)) && !pacer_.share() && now_ms < refine_due_ms_) {
+            /* Budget refills can pay for isolated exact frames, whose detail
+             * and, against RGB565 blocks, even stationary colours differ:
+             * the map would flicker. Let the pan settle. */
+            staged_.small_motion = small;
+            if (!tiles_)
+                return stage_blocks(now_ms, true);
+            mark_moved();
+            return stage_tiles(now_ms, true);
+        }
+    }
     if (fresh)
         refined_rows_ = 0;
     if (fresh && !first_ && p_.pan_blocks && !p_.always_packed && !hidden &&
@@ -1295,7 +1308,8 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
             tiles_->copy_coded(was.data(), front());
         }
         motion_.reset();
-        refine_due_ms_ = now_ms + kRefineMs;
+        if (!s.small_motion)
+            refine_due_ms_ = now_ms + kRefineMs;
         packed_writes_++;
         front_pending_ = false;
         if (p_.always_packed) {
@@ -1311,7 +1325,8 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
         else
             block_src_.assign(front_.begin(), front_.end());
         motion_.reset();   /* the packed frame is front_: nothing of it is left quiet */
-        refine_due_ms_ = now_ms + kRefineMs;
+        if (!s.small_motion)
+            refine_due_ms_ = now_ms + kRefineMs;
         packed_writes_++;
         front_pending_ = false;   /* buffer_stale_ stays: the atlas still needs a whole write */
         return;

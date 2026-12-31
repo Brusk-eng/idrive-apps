@@ -17,8 +17,11 @@ iDrive 7 head unit (MGU). It runs as root tools on the head unit and is
 driven from the HMI by the companion app
 [robertn_waze_cluster](../../apps/robertn_waze_cluster).
 
-On iDrive 8 (MGU21) **BMW controls the cluster**. Coding 9 (IC high)
-and 10 (IC mid) keep the built-in display. For coding 7, the tool checks
+On iDrive 8 (MGU21) **BMW controls the cluster**. With coding 9 (IC high)
+and a compatible CarPlay build, the tool enables the
+alternate display in memory so the phone can see it on 5 GHz even if
+the head unit advertises only the main screen. Other coding 9 builds and
+coding 10 (IC mid) keep the built-in display. For coding 7, the tool checks
 the installed CarPlay build for BMW's configuration reader, AVB stream 15
 and a matching variant table. If those checks pass, the experimental
 in-memory change lets CarPlay offer the high display. It cannot provide
@@ -75,11 +78,12 @@ it can plan: an earlier release's patch of `/usr/bin/aapd` and `/etc/aapd.conf`
 goes back as they ship, and the patch is armed in aapd's memory. Where the
 sites are not found or not recognised, or another tool's change is found
 beside our own edits, it leaves everything as it is, and the app's Status
-says why; bytes away from the sites do not count. On a car coded
-otherwise it plans nothing, drops a patch planned for another coding and
-puts an earlier release's patch back as it ships. On a cluster coded 9 or
-10 CarPlay and Android Auto show the map themselves, and the app says
-`Built in`; on 0 (no cluster display) or any other coding the map's
+says why. On compatible iDrive 8 builds with coding 9, CarPlay's
+alternate-display check is the only edit, on the same trial and restart
+terms. Outside these cases the tool plans nothing, drops a patch planned
+for another coding and puts an earlier release's patch back as it ships.
+On other coding 9 builds and on coding 10 the cluster handles the map
+itself and the app says `Built in`; on 0 (no cluster display) or any other coding the map's
 geometry is not known to fit, and it says `Not supported — no cluster
 display` or `Not supported — this cluster`. A car software update that
 replaces CarPlay or aapd leaves them running as they ship until the next
@@ -148,7 +152,9 @@ asks the phone for a keyframe through carplay, at once and then less and
 less often while the picture stays lost, and the map returns at the next
 keyframe, usually within seconds, with no reconnect (PATCH.md "Keyframe
 cadence"). With Android Auto, or without the patch in memory, the map
-returns when the phone reconnects. While cluster-render reports the map's target
+returns when the phone reconnects. With CarPlay and the patch, it asks the
+same way after lost packets, whose damage stays in the picture until a
+keyframe. While cluster-render reports the map's target
 parked, waiting or unavailable (the cluster shows other content in the slot,
 the slot is locked, the HUD gives way to BMW's lists and pop-ups), or its host hides it,
 one picture a second is made and none is sent; the newest goes the moment
@@ -167,7 +173,8 @@ the arrival time and the time left as an image layer over the cluster map
 below the phone's position arrow and the street name it writes there,
 compact (all on one line); or none. It shows and hides with the map, on
 the map slot or where an app that hosts the map gives it a place ("Inside
-another app's scene" below), not on the HUD. The app's **Turn
+another app's scene" below), not on the HUD. On iDrive 7, the car's badge at
+the top of the map is hidden while the card is there. The app's **Turn
 card** sets where, kept in `turn_card_state_file`. Where the carplay
 build allows it, CarPlay asks the phone for the map alone and centres its
 car arrow in a narrow safe area (PATCH.md, Edit 4 "Safe area" and Edit 6).
@@ -349,7 +356,8 @@ map is off on the cluster and the HUD, so they show BMW's map and route,
 and it comes back where **Show on** puts it once the route ends. The tool
 reads that from the navigation's Guidance service (0xFB1A): guidanceState
 active (2) with no phone named in guidingProvider (`src/guided_card.h`,
-`GuidedCard::bmw_route`). A CarPlay or Android Auto route the navigation
+`GuidedCard::bmw_route`). A stop added to the route keeps the map away while
+BMW recalculates. A CarPlay or Android Auto route the navigation
 shows never sets guidanceState: the navigation keeps a state of its own
 for a phone's guidance and names the phone in guidingProvider, so a
 phone's route never takes the map away. The app shows **Hidden while BMW

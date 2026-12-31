@@ -144,12 +144,10 @@
  * load, the target is wanted, its scene is the file's (Gpu::load), and every
  * layer on it waits with reason "scene", as below an exclusive layer. The
  * content's edits (scene_edit.h) stage in the target's one flush a tick; a
- * scene loaded again gets them all again. When the content comes or goes,
- * the published scene is stale (Scenes::stale) and the slot manager
- * publishes the target again: at once while something wants it, else after
- * the linger, when it is released. A content's file replaced, its scene is
- * outdated (Scenes::outdated) and published again in place, the target
- * kept in its slot. The files' sizes are charged to the
+ * scene loaded again gets them all again. When the content comes or goes
+ * or its file changes, the slot manager releases the target, after its
+ * linger if unwanted, and publishes the new scene at the next request.
+ * The files' sizes are charged to the
  * budget when the scene is published and when the display takes it again:
  * the renderer fetches its resources then.
  *
@@ -421,9 +419,8 @@ public:
     /* A scene content, owned by a client (above); 0 with *err when the
      * target has one already. */
     uint32_t add_scene(uint64_t owner, int target, const SceneSource &src, bool contend, std::string *err);
-    /* Its file replaced, its edits gone: published again in place
-     * (Scenes::outdated), the target not released. False when id is not
-     * owner's scene content. */
+    /* Replacing the file clears its edits and makes the publication
+     * stale. False when id is not owner's scene content. */
     bool replace_scene(uint64_t owner, uint32_t id, const SceneSource &src, bool contend);
     /* The target's scene content (not failed to load); 0: none. */
     uint32_t scene_on(int target) const { return content(target); }
@@ -632,10 +629,7 @@ public:
     /* Charges the budget the scene's buffer bytes, layers' and assets', or
      * a file scene's files. */
     void resent(const TargetSpec &t, int64_t now_ms) override;
-    /* A scene content came or went since the target's scene was published. */
     bool stale(const TargetSpec &t) const override;
-    /* The published file scene's content has another file since. */
-    bool outdated(const TargetSpec &t) const override;
 
 private:
     /* A layer as the scene shows it, for what it covers: drawn, its place
@@ -674,7 +668,7 @@ private:
             int z = 0;
             uint32_t others_fps = 0;
             bool visible = false, exclusive = false, prewarm = false, preload = false;
-            bool contend = false, guide_hold = true, yield = true, remember = false;
+            bool contend = false, guide_hold = true, yield = true, remember = false, hide_badge = false;
             bool ready = false, shown = false, refused = false;
             bool have = true, clean = true, aref = false;
         } arr_snap;
@@ -739,7 +733,7 @@ private:
         int64_t fade_ms = 0, applied_ms = 0;
         bool fading_out = false;
         std::vector<uint32_t> last_drawn;
-        bool last_contend = false, last_guide_hold = true, last_yield = true;
+        bool last_contend = false, last_guide_hold = true, last_yield = true, last_hide_badge = false;
         /* Its videos' composite, its pixel bytes, and why the renderer
          * refused its objects. */
         std::unique_ptr<CompositeVideo> composite;

@@ -182,7 +182,10 @@ Every client's layers on a target are drawn in that target's scene.
   service covers that slot with an empty scene, so the box is hidden while
   the map shows. BMW's seat-belt warning takes priority. The hold resumes
   when the warning clears and the box returns. A layer on `map` with
-  `guide_hold` 0 keeps the box shown.
+  `guide_hold` 0 keeps the box shown. With no box the slot is left alone,
+  and the cluster draws the car's badge (an M emblem, the eDrive logo) at the
+  top of the map. A layer on `map` with `hide_badge` 1 has the slot covered
+  then too, while the layer wants the map, so the badge is hidden.
   A car that needs a fixed slot sets `guide_slots = 0x103` (or any slot) in
   `cluster-render.local.conf`.
 - **Scene ids** come from `scene_ids_allowed`: `map` 0x010004f0, the guide
@@ -211,9 +214,10 @@ Every client's layers on a target are drawn in that target's scene.
   a content it remembers in that slot is unmapped, even while ours is
   shown there: after a head-unit boot, a navigation map the HMI asks for
   before it is ready fails to load, its unmap hides the area, and the map
-  shows black while the KOMBI still reports it shown. When content that
-  is not ours is unmapped within 60 s of a failed fetch (and not fetched
-  since) and the shown map's slot lists it, the map is unmapped and mapped again (no
+  shows black while the KOMBI still reports it shown. The unmap can come
+  minutes later, as a route starts. When content that is not ours is
+  unmapped after a failed fetch, however long ago (and not fetched since),
+  and the shown map's slot lists it, the map is unmapped and mapped again (no
   fetch), which shows the area again; logged as `INCIDENT` lines.
 
 ### Upload budget
@@ -304,10 +308,13 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   boundaries when the savings cover the extra writes. Without video tiles, a
   direct 1088×480 map compares each packed update with its destination buffer. When cheaper
   it sends a table of distinct 4×4 blocks and their indices in that same
-  buffer. This preserves the packed colours and detail. A refused map shader
-  falls back to direct blocks. A whole exact refresh can span several
-  flushes while the packed picture stays visible. At 30 fps the map leaves
-  at least 16 ms between ordinary writes even when a deadline was missed.
+  buffer. A refused map shader falls back to direct blocks. So that it does
+  not flicker during a pan, the cluster map stays packed, in tiles or
+  blocks, for at least 250 ms after a large change. With only a marker moving, the exact picture can
+  return when the upload budget covers it. Once motion stops, a whole
+  exact refresh can span several flushes while the packed picture stays
+  visible. At 30 fps the map leaves at least 16 ms between ordinary
+  writes even when a deadline was missed.
 - **Always packed.** A video layer sent with `always_packed` 1 (optional,
   PROTOCOL.md; only to a service whose hello has `always_packed` 1) writes
   every update packed, never the exact atlas. Updates are planned as exact
@@ -643,6 +650,13 @@ the shown widget on a layout change and leaves it parked. With `remember`,
 the service requests focus to restore the saved widget for the new layout.
 There is no take-over and no guide hold, and `panel` does not exist (a layer
 on it is refused).
+
+`map` and `hud` are offered in the cluster's communication centres, where the
+head unit also shows its lists, skip and volume displays. The cluster shows
+the content offered last there and never goes back to an older one. The
+service follows what the head unit offers in them and, once the last of its
+displays has closed, makes its own offer again, so the map comes back. A
+target one of them took the place of is `parked` until then.
 
 | Target | Category | Content | Size | Where |
 |---|---|---|---|---|

@@ -55,6 +55,7 @@ struct LayerOptions {
     bool preload = false;            /* keeps the target's scene loaded on the display while not shown */
     bool contend = false;            /* retries a slot the stock HMI takes */
     bool guide_hold = true;          /* false: the stock HMI's guidance box shows while this layer wants the map */
+    bool hide_badge = false;         /* the car's badge at the top of the map hidden while this layer wants it (iDrive 7) */
     bool yield = true;               /* false: the target stays shown over the stock HMI's pop-ups while this layer wants it */
     bool remember = false;            /* remember this iDrive 8 widget while the layer wants its target */
     /* While this layer is shown, every other client's video at most this
@@ -383,7 +384,8 @@ public:
     /* A scene file as the target's scene; 0 without a file or a hash for
      * each file. */
     uint32_t scene(const SceneOptions &so);
-    /* Another file for the scene, in place: its kept edits go. */
+    /* Another file for the scene: its kept edits go, and the target
+     * leaves its slot until the display has the new one. */
     void scene(uint32_t ref, const SceneOptions &so);
     /* Edit lines for a scene (PROTOCOL.md "edit"), separated by newlines;
      * kept by their key (edit_key), each replacing the kept line of its

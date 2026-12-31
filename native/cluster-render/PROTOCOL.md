@@ -52,7 +52,7 @@ lacks.
 | `transform` | `ref`, `part`, any of `tx`, `ty`, `tz`, `rx`, `ry`, `rz` (degrees, right-handed), `sx`, `sy`, `sz` |
 | `animate` | `ref`, `part`, `anim`, `property`, `name`, `keys`, `loop`, `interp` ([below](#animations)); `ref` a value's: `property` `value` or none, no `part` or `name` |
 | `stop` | `ref`, `anim` |
-| `scene` | `ref`, `target`, `file`, `res`, `sha256`, `contend`, `layers`, `layers_order`, `over_order` ([below](#scene-files)); sent again with its ref, another file in place |
+| `scene` | `ref`, `target`, `file`, `res`, `sha256`, `contend`, `layers`, `layers_order`, `over_order` ([below](#scene-files)); sent again with its ref, another file for it |
 | `edit` | `ref` (a scene), `lines` ([below](#scene-edits)) |
 | `host` | `ref` (a scene with `layers` 1) or `into` (a target this client's layers are on, [below](#hosting-from-layers)), `target`, `x`, `y`, `w`, `h`, `src_x`, `src_y`, `src_w`, `src_h`, `shown`; optional `edge_top`, `edge_bottom`, `edge_fade`, `edge_dim`, `edge_blur` ([below](#hosting-another-target)), `layout` ([below](#the-hosts-layout)), `card_x`, `card_top`, `card_w`, `card_bottom` ([below](#the-hosts-turn-card)) |
 | `unhost` | `ref` or `into`, `target`: that host of `target` ends; to a service whose hello has `host_layers` 1 |
@@ -112,6 +112,7 @@ Layer fields for `layer` and `set` (all optional):
 | `preload` | 0 | 1, visible or not: while any layer on the target has it, the display keeps the target's scene loaded without showing it (`loading`, then `loaded`), so a layer that wants the target later is shown with no load (README.md "Arbitration"). No effect where the display cannot keep a scene loaded unshown (iDrive 8): there the target never reports `loading` or `loaded` |
 | `contend` | 0 | 1 retries the slot after the stock HMI takes it (2, 5, 10, 20, then every 30 s), and on a target that takes over from the stock HMI (`map`), takes it from the stock content; 0 waits until it is free |
 | `guide_hold` | 1 | on a target guide holds follow (`map`, iDrive 7): 0 keeps them released while this layer wants the target, so the stock HMI's turn box shows (README.md "Arbitration") |
+| `hide_badge` | 0 | on a target guide holds follow (`map`, iDrive 7): 1 hides the car's badge (an M emblem, the eDrive logo), which the cluster draws at the top of the map while the turn box's slot is empty, as long as this layer wants the target. `guide_hold` still decides whether the turn box shows |
 | `yield` | 1 | on a target with yield slots (`hud`; `map`, iDrive 7): 0 keeps the target shown over the stock HMI's pop-ups, and under its assisted driving view, while this layer wants it (README.md "Arbitration") |
 | `remember` | 0 | an iDrive 8 dynamic widget remembers its selection in each layout while any visible layer with this option is ready or prewarmed. Static-focus widgets ignore it. |
 | `others_fps` | 0 | 15-60: bandwidth for this client ([below](#bandwidth-for-a-layer)); 1-14 count as 15; 0: no request. Send it only to a service whose hello has `others_fps` 1 (an older one ignores it) |
@@ -766,10 +767,11 @@ is published again with them at once. A scene coming to a target, or going
 from one the layers want, takes the target out of its slot and asks for it
 again with its new scene.
 
-`scene` sent again with the scene's ref (its target unchanged) loads the
-new file in place: the scene is unpublished and published again with the
-same id while the target keeps its slot, and its kept edits (and hosts) go. A `layer`
-event follows even when the state is the same.
+Sending `scene` again with the same ref and target replaces the file and
+clears its kept edits and hosts. The target releases its slot and requests
+the new scene with the same id once the release settles. A `layer` event
+follows even when the state is the same. The client gets `shown` again
+when the new file is shown.
 
 ### Scene edits
 

@@ -258,6 +258,36 @@ static void test_motion()
 
 /* A picture the budget has too few bytes for waits; it is not taken for one
  * that changed nothing. */
+/* A pan passes a stretch where only a third of the map has streets, at a
+ * budget that could pay for the exact picture there: it stays in tiles. Then
+ * a marker alone moves, and the exact picture comes back. */
+static void test_pan()
+{
+    Play p(5500 * 1024);
+    Bytes f((size_t)W * H * 3 / 2, 128);
+    p.layer.offer(f.data(), p.now);
+    p.attach(&p.g);
+    bool tiles = false, stable = true;
+    for (int i = 0; i < 36; i++) {
+        const size_t first = i >= 12 && i < 24 ? 320 : 96;
+        if (i % 7 == 6)
+            f[0] ^= 64;   /* the marker alone, for one frame */
+        else
+            std::fill(f.begin() + W * first, f.begin() + W * H, 40 + 16 * (i % 12));
+        p.layer.offer(f.data(), p.now);
+        p.run(34, &p.g);
+        stable = stable && (Play::tiles(&p.g) || !tiles);
+        tiles = Play::tiles(&p.g);
+    }
+    ok("a pan over poorer ground: tiles all along, every frame", tiles && stable && p.frames == 36);
+    for (int i = 0; i < 10; i++) {
+        f[0] ^= 64;
+        p.layer.offer(f.data(), p.now);
+        p.run(34, &p.g);
+    }
+    ok("  then a marker alone: the exact picture", !Play::tiles(&p.g) && Play::rgb(&p.g) == exact_rgb(f, W, H));
+}
+
 static void test_held()
 {
     for (const bool always : {false, true}) {
@@ -844,8 +874,10 @@ int main(int argc, char **argv)
         test_upload(68, 34);
         test_upload(1084, 478);
     }
-    if (runs("motion"))
+    if (runs("motion")) {
         test_motion();
+        test_pan();
+    }
     if (runs("pictures")) {
         test_held();
         test_moves_again();

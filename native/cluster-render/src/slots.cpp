@@ -265,7 +265,8 @@ bool SlotManager::yields(int i, int64_t now_ms)
     return true;
 }
 
-void SlotManager::want(int i, bool wanted, bool contend, bool guide_hold, bool yield, bool preload, bool remember)
+void SlotManager::want(int i, bool wanted, bool contend, bool guide_hold, bool yield, bool preload, bool remember,
+                       bool hide_badge)
 {
     t_[i].wanted = wanted && !t_[i].refused;
     t_[i].contend = t_[i].wanted && contend;
@@ -275,6 +276,7 @@ void SlotManager::want(int i, bool wanted, bool contend, bool guide_hold, bool y
             port_->set_remember(specs_[i].content, remember);
     }
     t_[i].guide_hold = guide_hold;
+    t_[i].hide_badge = hide_badge;
     t_[i].yield = yield;
     t_[i].preload = preload && !t_[i].refused;
 }
@@ -311,6 +313,10 @@ void SlotManager::follow(int64_t now_ms)
                      declined ? "not held: a layer of the target it follows has guide_hold 0"
                               : "held again while the target it follows is shown");
         t.declined = declined;
+        const bool badge = lead >= 0 && t_[lead].hide_badge;
+        if (badge && !specs_[i].slot)
+            if (const uint64_t to = enabled_slot(i))
+                move_hold(i, to, "the first of the box's slots the slot table reports enabled", now_ms);
         /* The box mapped in the slot, or, while held, within kNotMappedMs of
          * the last pass it was: a take-over's unmap and the HMI's map again
          * behind ours are reported apart. */
@@ -318,12 +324,18 @@ void SlotManager::follow(int64_t now_ms)
         if (mapped)
             t.box_ms = now_ms;
         /* Kept through a lock: the lock unmapped the box with ours. */
-        const bool boxed = mapped || t.kept || (t.requested && t.box_ms >= 0 && now_ms - t.box_ms < kNotMappedMs);
-        if (boxed != t.boxed)
+        const bool boxed = mapped || (t.kept && t.boxed) ||
+                           (t.requested && t.box_ms >= 0 && now_ms - t.box_ms < kNotMappedMs);
+        const bool badge_only = badge && !boxed;
+        if (boxed != t.boxed || badge_only != t.badge_only)
             log_info("target %s: %s; slot 0x%llx %s", specs_[i].name.c_str(),
-                     boxed ? "the box is mapped: held while the map is shown" : "no box mapped: not held",
+                     boxed               ? "the box is mapped: held while the map is shown"
+                     : !badge_only       ? "no box mapped: not held"
+                     : !specs_[i].slot   ? "no box mapped, none of its slots enabled: the car's badge stays"
+                                         : "no box mapped: held to hide the car's badge",
                      (unsigned long long)specs_[i].slot, rows_text(specs_[i].slot).c_str());
         t.boxed = boxed;
+        t.badge_only = badge_only;
         /* While the map is kept through a lock or mapped again after it, a
          * hold stays held only when that lock took it too: kept, mapped
          * again since, or its own slot locked with its loss still to come. */
@@ -333,8 +345,9 @@ void SlotManager::follow(int64_t now_ms)
         if (t.kept)
             t.lock_hold = true;
         const bool lead_on = lead >= 0 && (t_[lead].status.state == TargetState::Shown ||
+                                           (t.requested && reshowing(lead)) ||
                                            (lead_kept && (t.kept || (t.requested && (t.lock_hold || locked(i))))));
-        const bool shown = lead_on && !declined && boxed;
+        const bool shown = lead_on && (boxed ? !declined : badge_only && specs_[i].slot);
 
         SlotInfo row;
         const uint64_t y = yield_to(i, &row);
@@ -440,6 +453,14 @@ uint64_t SlotManager::reported_slot(int i, const std::map<uint64_t, std::vector<
         *why = b;
         return box->slot;
     }
+    return 0;
+}
+
+uint64_t SlotManager::enabled_slot(int i) const
+{
+    for (uint64_t id : specs_[i].table_slots)
+        if (slot_status(id) > 0)
+            return id;
     return 0;
 }
 
@@ -727,8 +748,6 @@ void SlotManager::take_down(int i, int64_t now_ms)
 
 void SlotManager::on_other_fetch_failed(uint64_t content, int64_t now_ms)
 {
-    for (auto it = failed_fetch_.begin(); it != failed_fetch_.end();)
-        it = now_ms - it->second > kHiddenWindowMs ? failed_fetch_.erase(it) : std::next(it);
     failed_fetch_[content] = now_ms;
 }
 
@@ -739,8 +758,6 @@ void SlotManager::on_other_unmapped(uint64_t content, int64_t now_ms)
         return;
     const int64_t after = now_ms - f->second;
     failed_fetch_.erase(f);
-    if (after > kHiddenWindowMs)
-        return;
     bool listed = false;
     for (size_t i = 0; i < specs_.size(); i++) {
         auto rows = slots_.find(specs_[i].slot);
@@ -753,7 +770,7 @@ void SlotManager::on_other_unmapped(uint64_t content, int64_t now_ms)
             t_[i].status.state != TargetState::Shown)
             continue;
         listed = true;
-        reshow((int)i, content, now_ms);
+        reshow((int)i, content, after, now_ms);
     }
     if (!listed)
         log_info("display: 0x%llx unmapped %lld ms after its fetch failed; no shown target's slot lists it",
@@ -769,25 +786,6 @@ void SlotManager::drop_scene(int i)
     t_[i].scene = false;
     t_[i].resend_due = false;
     status_gen_++;
-}
-
-void SlotManager::republish(int i, int64_t now_ms)
-{
-    const TargetSpec &spec = specs_[i];
-    Target &t = t_[i];
-    log_info("target %s: its scene file replaced: scene 0x%llx published again in place, the slot kept",
-             spec.name.c_str(), (unsigned long long)spec.scene_id);
-    scenes_->unpublish(spec);
-    subs_[spec.scene_id] = Subscribers();   /* its renderer subscribes again */
-    t.scene_ms = now_ms;
-    status_gen_++;
-    std::string err;
-    if (scenes_->publish(spec, &err))
-        return;
-    t.scene = false;
-    subs_.erase(spec.scene_id);
-    take_down(i, now_ms);
-    wait(i, Holder::None, true, "scene: " + err, now_ms);
 }
 
 void SlotManager::unpublish_all()
@@ -965,16 +963,16 @@ bool SlotManager::unmap(int i, int64_t now_ms)
     return true;
 }
 
-void SlotManager::reshow(int i, uint64_t other, int64_t now_ms)
+void SlotManager::reshow(int i, uint64_t other, int64_t after_ms, int64_t now_ms)
 {
     Target &t = t_[i];
     const TargetSpec &spec = specs_[i];
     if (!t.requested || !port_->unmap(spec))
         return;
-    log_warn("INCIDENT target %s hidden: the display unmapped 0x%llx after its fetch failed, which hides slot 0x%llx "
-             "on the KOMBI; unmapping scene 0x%llx, kept fetched, and mapping it again once the slot table reports "
-             "it unmapped; slot %s",
-             spec.name.c_str(), (unsigned long long)other, (unsigned long long)spec.slot,
+    log_warn("INCIDENT target %s hidden: the display unmapped 0x%llx %lld ms after its fetch failed, which hides slot "
+             "0x%llx on the KOMBI; unmapping scene 0x%llx, kept fetched, and mapping it again once the slot table "
+             "reports it unmapped; slot %s",
+             spec.name.c_str(), (unsigned long long)other, (long long)after_ms, (unsigned long long)spec.slot,
              (unsigned long long)spec.scene_id, rows_text(spec.slot).c_str());
     to_loaded(i, now_ms);
     t.reshow = true;
@@ -1142,7 +1140,8 @@ void SlotManager::remap(int i, int64_t now_ms)
     if (!spec.follows.empty()) {
         t.ahead.clear();
         note_ahead(i);
-        t.box_ms = now_ms;   /* the HMI maps its box again with the unlock */
+        if (t.boxed)
+            t.box_ms = now_ms;   /* the HMI maps its box again with the unlock */
     }
     set(i, TargetState::Acquiring, Holder::None, "", now_ms);
 }
@@ -1183,6 +1182,7 @@ void SlotManager::on_availability(bool up, int64_t now_ms)
     slots_.clear();
     away_.clear();
     disabled_.clear();
+    failed_fetch_.clear();
     for (Target &t : t_)
         t.alt_since_ms = -1;   /* the reports start over */
     if (up) {
@@ -1246,7 +1246,8 @@ void SlotManager::on_shown(uint64_t scene_id, int64_t now_ms)
     charge_resend(i, now_ms);
     if (t_[i].park_loss == ParkLoss::Pending) {
         SlotInfo row;
-        if (yield_to(i, &row) != kGuideWarning)
+        /* With no box, only a warning hides it: nothing took the slot. */
+        if (!t_[i].badge_only && yield_to(i, &row) != kGuideWarning)
             note_loss(i, "parked again behind other content", t_[i].since_ms);
     }
     t_[i].unmapped_ms = -1;
@@ -1827,29 +1828,22 @@ void SlotManager::tick(int64_t now_ms)
         if (holding && (t.wanted || loads(i)))
             poll_slots = true;
 
-        /* A scene file came or went: published again, the stale scene
-         * shown until then while nothing wants the target (its linger). */
+        /* Unpublishing drops the display's fetch and mapping. Release
+         * first and keep tracking the old renderer until it unsubscribes.
+         * An unwanted request keeps its scene through the linger. */
         if (t.scene && (!t.requested || t.wanted) && scenes_->stale(spec)) {
-            log_info("target %s: a scene file came or went: its scene goes and is published again", spec.name.c_str());
             if (t.requested || t.kept || t.loaded) {
+                /* The same target still contends for the slot. Keep its
+                 * ladder, take-over spacing and not-ready retries across
+                 * file changes. */
+                take_down(i, now_ms);
                 loss_hint_ = "scene file changed";
-                release(i, now_ms);
+                set(i, TargetState::Idle, Holder::None, "", now_ms);
+                loss_hint_.clear();
             }
-            loss_hint_.clear();
-            drop_scene(i);
-        } else if (t.scene && scenes_->outdated(spec)) {
-            if (t.requested) {
-                republish(i, now_ms);
-            } else {
-                if (t.kept) {
-                    take_down(i, now_ms);
-                    set(i, TargetState::Waiting, Holder::None, "slot locked", now_ms, now_ms);
-                } else if (t.loaded) {
-                    take_down(i, now_ms);
-                    set(i, TargetState::Idle, Holder::None, "", now_ms);
-                }
+            t.fresh_retry = false;
+            if (settled(i, now_ms))
                 drop_scene(i);
-            }
         }
         const TargetState s = t.status.state;
 
