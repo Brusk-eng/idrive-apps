@@ -344,7 +344,6 @@ static void basics()
                                                              u.m.status(0).state == TargetState::Unavailable);
 }
 
-/* The lines logged since the last call. */
 static bool has(const std::string &s, const std::string &part)
 {
     if (s.find(part) != std::string::npos)
@@ -353,6 +352,7 @@ static bool has(const std::string &s, const std::string &part)
     return false;
 }
 
+/* The lines logged since the last call. */
 static std::vector<std::string> logged()
 {
     static uint64_t seq;
