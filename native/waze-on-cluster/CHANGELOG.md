@@ -6,6 +6,12 @@ The map's exact colours go to the cluster renderer, which draws them on
 iDrive 7. The map looks best with Cluster renderer updated too; with an
 older one it looks as before.
 
+## 0.21.11
+
+On iDrive 7, install the Cluster renderer update too: the map takes its place
+on the cluster at once when BMW's own map is there, instead of sometimes
+needing a few tries.
+
 ## 0.21.10
 
 On iDrive 7, the car's badge (such as M440i) no longer covers the turn card at
