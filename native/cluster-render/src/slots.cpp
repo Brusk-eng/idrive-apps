@@ -728,8 +728,6 @@ void SlotManager::take_down(int i, int64_t now_ms)
 
 void SlotManager::on_other_fetch_failed(uint64_t content, int64_t now_ms)
 {
-    for (auto it = failed_fetch_.begin(); it != failed_fetch_.end();)
-        it = now_ms - it->second > kHiddenWindowMs ? failed_fetch_.erase(it) : std::next(it);
     failed_fetch_[content] = now_ms;
 }
 
@@ -740,8 +738,6 @@ void SlotManager::on_other_unmapped(uint64_t content, int64_t now_ms)
         return;
     const int64_t after = now_ms - f->second;
     failed_fetch_.erase(f);
-    if (after > kHiddenWindowMs)
-        return;
     bool listed = false;
     for (size_t i = 0; i < specs_.size(); i++) {
         auto rows = slots_.find(specs_[i].slot);
@@ -754,7 +750,7 @@ void SlotManager::on_other_unmapped(uint64_t content, int64_t now_ms)
             t_[i].status.state != TargetState::Shown)
             continue;
         listed = true;
-        reshow((int)i, content, now_ms);
+        reshow((int)i, content, after, now_ms);
     }
     if (!listed)
         log_info("display: 0x%llx unmapped %lld ms after its fetch failed; no shown target's slot lists it",
@@ -947,16 +943,16 @@ bool SlotManager::unmap(int i, int64_t now_ms)
     return true;
 }
 
-void SlotManager::reshow(int i, uint64_t other, int64_t now_ms)
+void SlotManager::reshow(int i, uint64_t other, int64_t after_ms, int64_t now_ms)
 {
     Target &t = t_[i];
     const TargetSpec &spec = specs_[i];
     if (!t.requested || !port_->unmap(spec))
         return;
-    log_warn("INCIDENT target %s hidden: the display unmapped 0x%llx after its fetch failed, which hides slot 0x%llx "
-             "on the KOMBI; unmapping scene 0x%llx, kept fetched, and mapping it again once the slot table reports "
-             "it unmapped; slot %s",
-             spec.name.c_str(), (unsigned long long)other, (unsigned long long)spec.slot,
+    log_warn("INCIDENT target %s hidden: the display unmapped 0x%llx %lld ms after its fetch failed, which hides slot "
+             "0x%llx on the KOMBI; unmapping scene 0x%llx, kept fetched, and mapping it again once the slot table "
+             "reports it unmapped; slot %s",
+             spec.name.c_str(), (unsigned long long)other, (long long)after_ms, (unsigned long long)spec.slot,
              (unsigned long long)spec.scene_id, rows_text(spec.slot).c_str());
     to_loaded(i, now_ms);
     t.reshow = true;
@@ -1165,6 +1161,7 @@ void SlotManager::on_availability(bool up, int64_t now_ms)
     slots_.clear();
     away_.clear();
     disabled_.clear();
+    failed_fetch_.clear();
     for (Target &t : t_)
         t.alt_since_ms = -1;   /* the reports start over */
     if (up) {

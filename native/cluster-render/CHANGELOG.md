@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+On iDrive 7, the cluster map no longer goes black when you start a route more
+than a minute after starting the car.
+
 ## 0.11.8
 
 On iDrive 8, the map returns to the HUD, or to the middle of the cluster,
