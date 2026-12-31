@@ -39,10 +39,14 @@
  *   four times, then 10 s, then every 30 s, the count starting over once
  *   the target has been shown kTakeOverSettleMs, or when it is released
  *   (a hold's only after kTakeOverSettleMs shown; a release for a scene
- *   file change keeps it). The KOMBI shows ours
- *   when the HMI's map is not mapped again first, a race lost about 30% of
- *   the time (VERIFIED on the car); the HMI maps its content again, parked
- *   behind ours, so it comes back when ours goes.
+ *   file change keeps it). The KOMBI
+ *   takes map requests in the order they come: the first one after the
+ *   unmap is done has the slot, and only with none does it show what is
+ *   parked (VERIFIED in its firmware). The HMI maps its content again as
+ *   soon as it is told of the unmap, and won about a third of the time on
+ *   the car. So ours is asked for again every kInsistMs from the unmap on
+ *   (Port::insist), for kInsistForMs or until it is shown; the HMI's then
+ *   parks behind ours and comes back when ours goes.
  * - Accepted, not mapped: a target whose map the display accepted
  *   (Port::accepted_ms) and that has no map status kNotMappedMs after that,
  *   or a parked, shown or lingering target whose own row the slot table
@@ -424,6 +428,10 @@ public:
     /* Unmap content of the stock HMI shown in t's slot, as the HMI, so the
      * display shows t's parked scene. No answer is awaited. */
     virtual void take_over(const TargetSpec &t, uint64_t content) = 0;
+    /* Ask again for the map of t's parked scene, so that a request of ours
+     * is the first the display finds once a take-over's unmap is done. No
+     * answer is awaited. */
+    virtual void insist(const TargetSpec &) {}
     /* Ask for the slot table (SlotManager::on_slots). */
     virtual void refresh_slots() = 0;
     /* The port can keep a target's scene fetched with no map: load() and
@@ -518,6 +526,10 @@ public:
      * a scene file change); the first gap is then the least to the next. */
     static const int64_t kTakeOverMs[6];
     static const int64_t kTakeOverSettleMs = 10000;
+    /* The HMI's map again comes 5 ms or more after the unmap is done, which
+     * the car reported up to 121 ms after it was asked for. */
+    static const int64_t kInsistMs = 5;
+    static const int64_t kInsistForMs = 250;
     /* A report of a disabled slot holds its targets' requests this long at
      * most, in case the display never reports the slot again. */
     static const int64_t kLockTrustMs = 30000;
@@ -809,6 +821,7 @@ private:
          * may go. */
         int takeovers = 0;
         int64_t takeover_ms = 0, takeover_sent_ms = -1000000;
+        int64_t insist_ms = 0;    /* the unmap, or ours asked for again after it */
         /* Acquiring: the table has reported the slot disabled since the
          * request, or did when it was sent. */
         bool lock_seen = false;

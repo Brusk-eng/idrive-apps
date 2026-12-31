@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+On iDrive 7, install the Cluster renderer update too: the map takes its place
+on the cluster at once when BMW's own map is there, instead of sometimes
+needing a few tries.
+
 ## 0.21.10
 
 On iDrive 7, the car's badge (such as M440i) no longer covers the turn card at
