@@ -4,6 +4,7 @@
 
 On iDrive 7, an app can hide the car's badge at the top of the cluster map
 while it shows something there.
+## 0.11.9
 
 On iDrive 7, the cluster map no longer goes black when you start a route more
 than a minute after starting the car.
