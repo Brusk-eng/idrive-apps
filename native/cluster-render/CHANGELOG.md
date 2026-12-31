@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.11
+
 On iDrive 7, the map takes its place on the cluster at once when BMW's own map
 is there, instead of sometimes needing a few tries.
 
