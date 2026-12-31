@@ -665,7 +665,7 @@ private:
             int z = 0;
             uint32_t others_fps = 0;
             bool visible = false, exclusive = false, prewarm = false, preload = false;
-            bool contend = false, guide_hold = true, yield = true, remember = false;
+            bool contend = false, guide_hold = true, yield = true, remember = false, hide_badge = false;
             bool ready = false, shown = false, refused = false;
             bool have = true, clean = true, aref = false;
         } arr_snap;
@@ -730,7 +730,7 @@ private:
         int64_t fade_ms = 0, applied_ms = 0;
         bool fading_out = false;
         std::vector<uint32_t> last_drawn;
-        bool last_contend = false, last_guide_hold = true, last_yield = true;
+        bool last_contend = false, last_guide_hold = true, last_yield = true, last_hide_badge = false;
         /* Its videos' composite, its pixel bytes, and why the renderer
          * refused its objects. */
         std::unique_ptr<CompositeVideo> composite;

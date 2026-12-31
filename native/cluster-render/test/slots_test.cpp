@@ -3270,6 +3270,97 @@ static void guide_auto_slot()
        requested_none(joined()) && x.guide_slot() == kGuideSlot && x.state(GuideRig::kGuide) == TargetState::Idle);
 }
 
+/* hide_badge on the map: the hold keeps its slot with no box, so the KOMBI
+ * does not draw the car's badge there; guide_hold 0 still lets the box show. */
+static void guide_hides_badge()
+{
+    const auto badge = [](GuideRig &r, bool hide, bool guide_hold = true) {
+        r.m.want(0, true, true, guide_hold, true, false, false, hide);
+    };
+    const auto shown = [](GuideRig &r, uint64_t slot) {
+        r.rows(slot, 2, {{kGuideScene, 1}});
+        r.m.on_shown(kGuideScene, r.now);
+    };
+    for (uint64_t slot : {kGuideSlot, kOtherGuideSlot}) {
+        const std::string t = slot == kGuideSlot ? "hide_badge, auto, 0x105: " : "hide_badge, auto, 0x103: ";
+        GuideRig r(true);
+        r.slot(slot == kGuideSlot ? kOtherGuideSlot : kGuideSlot, 0, 0);
+        r.slot(slot, 1, 0);
+        r.show_map();
+        r.pass(1000);
+        ok((t + "not set, no box: no slot").c_str(), r.guide_slot() == 0);
+        joined();
+        logged();
+        badge(r, true);
+        r.pass();
+        ok((t + "no box: held in the enabled slot").c_str(),
+           calls_are("publish guide; request guide") && r.guide_slot() == slot &&
+               logged().find("no box mapped: held to hide the car's badge") != std::string::npos);
+        shown(r, slot);
+        r.pass(60000);
+        ok((t + "held a minute, no traffic").c_str(), calls_are("") && r.state(GuideRig::kGuide) == TargetState::Shown);
+        r.rows(slot, 2, {{kGuideScene, 1}, {kBox, 3}});
+        r.pass(5000);
+        r.rows(slot, 2, {{kGuideScene, 1}});
+        r.pass(5000);
+        ok((t + "a route comes and goes: held throughout").c_str(),
+           calls_are("") && r.state(GuideRig::kGuide) == TargetState::Shown);
+        badge(r, false);
+        r.pass();
+        r.pass();
+        ok((t + "cleared: released").c_str(),
+           calls_are("release guide") && r.state(GuideRig::kGuide) == TargetState::Idle);
+    }
+
+    GuideRig d(true);
+    d.slot(kGuideSlot, 0, 0);
+    d.slot(kOtherGuideSlot, 0, 0);
+    d.show_map();
+    badge(d, true);
+    joined();
+    logged();
+    d.pass(10000);
+    ok("hide_badge, neither slot enabled: never asked for, the reason logged once",
+       requested_none(joined()) && d.guide_slot() == 0 &&
+           logged().find("none of its slots enabled: the car's badge stays") != std::string::npos);
+
+    GuideRig b;
+    b.slot(kGuideSlot, 1, 0);
+    b.show_map();
+    badge(b, true, false);
+    b.pass();
+    ok("hide_badge with guide_hold 0, no box: held", joined().find("request guide") != std::string::npos);
+    shown(b, kGuideSlot);
+    b.rows(kGuideSlot, 2, {{kGuideScene, 1}, {kBox, 3}});
+    b.pass();
+    b.pass();
+    ok("then the box comes: released, so it shows", calls_are("release guide"));
+    b.rows(kGuideSlot, 2, {{kBox, 1}});
+    b.pass(10000);
+    ok("the box shown: not asked for", calls_are(""));
+    b.rows(kGuideSlot, 1, {{kBox, 0}});
+    b.pass(2000);
+    ok("the box gone: held again", calls_are("request guide"));
+
+    /* A warning hides our scene, naming no content in its place. */
+    GuideRig w;
+    w.slot(kGuideSlot, 1, 0);
+    w.show_map();
+    badge(w, true);
+    w.pass();
+    shown(w, kGuideSlot);
+    logged();
+    for (int k = 0; k < 8; k++) {
+        w.rows(kGuideSlot, 1, {{kGuideScene, 3}});
+        w.m.on_parked(kGuideScene, w.now);
+        w.pass(2000);
+        shown(w, kGuideSlot);
+        w.pass(2000);
+    }
+    ok("hide_badge, 8 warnings within a minute with no box: not given up",
+       w.state(GuideRig::kGuide) == TargetState::Shown && logged().find("given up") == std::string::npos);
+}
+
 /* The hold occupies its slot only while the box is mapped there: no box
  * (Waze, no route), no hold, the car's badge left in the slot; the box
  * mapped (a route), held and taken over; the box mapped again behind ours,
@@ -5242,6 +5333,7 @@ int main()
     guide_no_flapping();
     guide_auto_slot();
     guide_box_comes_and_goes();
+    guide_hides_badge();
     hud_drops();
     panel_hud_map_together();
     panel_falls_back_on_refusal();

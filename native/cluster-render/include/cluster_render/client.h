@@ -55,6 +55,7 @@ struct LayerOptions {
     bool preload = false;            /* keeps the target's scene loaded on the display while not shown */
     bool contend = false;            /* retries a slot the stock HMI takes */
     bool guide_hold = true;          /* false: the stock HMI's guidance box shows while this layer wants the map */
+    bool hide_badge = false;         /* the car's badge at the top of the map hidden while this layer wants it (iDrive 7) */
     bool yield = true;               /* false: the target stays shown over the stock HMI's pop-ups while this layer wants it */
     bool remember = false;            /* remember this iDrive 8 widget while the layer wants its target */
     /* While this layer is shown, every other client's video at most this

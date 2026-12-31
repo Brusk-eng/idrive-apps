@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+On iDrive 7, an app can hide the car's badge at the top of the cluster map
+while it shows something there.
+
 ## 0.11.8
 
 On iDrive 8, the map returns to the HUD, or to the middle of the cluster,

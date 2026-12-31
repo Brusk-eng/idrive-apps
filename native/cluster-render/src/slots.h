@@ -204,7 +204,10 @@
  *   its take_over_contents mapped (shown or parked) in one of them, not
  *   reported disabled, and moves to the one the latest such report names
  *   (move_hold): released there first if requested, so it never holds two
- *   slots; a wait on the ladder carries over. A hold the display refuses
+ *   slots; a wait on the ladder carries over. While a wanting layer has
+ *   hide_badge, the hold keeps its slot with none mapped too, in the first
+ *   of table_slots reported enabled if it has none yet: the display draws
+ *   the car's badge while the slot is empty. A hold the display refuses
  *   for its slot (Refusal::NoSlot) is not asked for again until the service
  *   restarts.
  * - Hidden slot: the iDrive 7 KOMBI shows an offscreen-buffer slot (the
@@ -342,8 +345,8 @@ struct TargetSpec {
      * shown in its slot makes it yield; parked, it is left alone. */
     std::vector<uint64_t> take_over_contents;
     /* A hold whose slot is whichever of these the slot table reports one of
-     * take_over_contents mapped in (SlotManager::on_slots); slot 0 until
-     * one is. */
+     * take_over_contents mapped in (SlotManager::on_slots), or for
+     * hide_badge the first of them enabled (follow()); slot 0 until then. */
     std::vector<uint64_t> table_slots;
     /* The panel's (panel_fallback_scene_id; 0: none): the scene id it
      * falls back to when the display refuses its own, scene_id
@@ -569,17 +572,20 @@ public:
     /* What the target's layers want, recomputed by the compositor each tick:
      * shown at all, whether a wanting layer contends with the stock HMI, lets
      * the holds that follow it hold (guide_hold) and lets it give way to the
-     * stock pop-ups (yield), and whether any of its layers, visible or
-     * not, has preload 1 (Preload, above). */
+     * stock pop-ups (yield), whether any of its layers, visible or
+     * not, has preload 1 (Preload, above), and whether a wanting layer has
+     * the holds that follow it hide the car's badge (hide_badge). */
     void want(int target, bool wanted, bool contend, bool guide_hold = true, bool yield = true, bool preload = false,
-              bool remember = false);
+              bool remember = false, bool hide_badge = false);
     /* After the compositor's wants: each hold is wanted, contending, exactly
      * while the target it follows is shown (or, once requested, being shown
      * again: reshowing) and its wanting layers let it
      * hold (none has guide_hold false), one of take_over_contents is mapped
      * in its slot (shown or parked; while it is requested, also within
      * kNotMappedMs of the last pass that saw one: a take-over's unmap and
-     * the HMI's map again come in separate reports), no content outside
+     * the HMI's map again come in separate reports) or, with none mapped, a
+     * wanting layer has hide_badge (the display draws the car's badge while
+     * the slot is empty; guide_hold does not matter then), no content outside
      * take_over_contents is shown in its slot (map status 1 or 2; parked, it
      * is ignored), and it has not given up; a locked slot holds it as any
      * target (lock_holds). A hold that yields or gives up is released at
@@ -751,7 +757,7 @@ private:
     enum class ParkLoss { None, Pending, Counted };
     struct Target {
         TargetStatus status;
-        bool wanted = false, contend = false, guide_hold = true;
+        bool wanted = false, contend = false, guide_hold = true, hide_badge = false;
         bool yield = true;   /* no wanting layer has yield false (popup_blocks) */
         bool remember = false;
         bool requested = false;
@@ -823,6 +829,8 @@ private:
          * last pass that saw it mapped (-1: none). */
         bool boxed = false;
         int64_t box_ms = -1;
+        /* A hold: no box, and wanted all the same for hide_badge. */
+        bool badge_only = false;
         /* A pop-up in one of its yield slots was last seen shown then. */
         int64_t popup_ms = -1;
         /* Accepted and not mapped since then (Accepted, not mapped); -1:
@@ -996,6 +1004,9 @@ private:
      * disabled (shown first, then its own slot, then 0x105); *why says
      * which; 0: none. */
     uint64_t reported_slot(int i, const std::map<uint64_t, std::vector<SlotInfo>> &rows, std::string *why) const;
+    /* The first of the hold's TargetSpec::table_slots the slot table has
+     * enabled, the stock HMI's own choice for the box; 0: none. */
+    uint64_t enabled_slot(int i) const;
     /* The hold to slot: a loss when it had one, released
      * there first if requested; still waiting on the ladder until the same
      * time if it was, else idle. */

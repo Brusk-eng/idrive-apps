@@ -269,6 +269,23 @@ static void guide_hold()
     ok("turn box: on again, held, the box taken over",
        h.in_box_slot(kGuide) == 1 && h.in_box_slot(kBox) == 3 && h.port.taken_over.back() == kBox);
 
+    /* No box in its slot: the cluster draws the car's badge there. */
+    Rig b(false, 6000, true);
+    const std::vector<uint8_t> card((size_t)kTurnCardW * kTurnCardH * 4, 90);
+    b.pump(1000, &f);
+    ok("badge: no turn card, the slot left to it", b.in_box_slot(kGuide) == -1);
+    b.feed->set_card(&card, kTurnCardW, kTurnCardH, kTurnCardX, kTurnCardTopY);
+    b.pump(1500, &f);
+    ok("badge: hidden while the turn card is at the top", b.in_box_slot(kGuide) == 1);
+    b.feed->set_card(&card, kTurnCardW, kTurnCardH, kTurnCardX, kTurnCardBottomY, 100, true);
+    b.pump(1500, &f);
+    ok("badge: back with the card at the bottom", b.in_box_slot(kGuide) == -1);
+    b.feed->set_card(&card, kTurnCardW, kTurnCardH, kTurnCardX, kTurnCardTopY);
+    b.pump(1500, &f);
+    b.feed->set_card(nullptr, 0, 0, 0, 0);
+    b.pump(1500, &f);
+    ok("badge: back once the card is gone", b.in_box_slot(kGuide) == -1);
+
     Rig off(false, 6000, true, false);
     off.port.stock_map(0x105, kBox);
     off.pump(3000, &f);
