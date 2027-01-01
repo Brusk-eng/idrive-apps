@@ -259,8 +259,9 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   back (put back after a lock, asked for in full, or shown again by the
   cluster). On a removal, and when the display service goes away while a
   target is shown, the 30 s before it second by second: KB written, budget
-  holds, offer-to-flush time and the deepest TCP send queue on the head
-  unit with its peer; once a minute, a summary of the same. With them, on
+  holds, offer-to-flush time and the TCP send queue of the connection the
+  writes go over with its peer (the deepest on the head unit while that is
+  not known); once a minute, a summary of the same. With them, on
   iDrive 7:
   - The TCP connection the writes go over (the one whose send queue held
     the most in a second of writes), read from `/proc/net/tcp` every
@@ -301,7 +302,9 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
 - **On the head unit's GPU.** A client can leave a video's frames in the
   GPU's memory ([PROTOCOL.md](PROTOCOL.md#pictures)). The service then finds
   the changed tiles and codes them there (`src/gpu_tiles.*`), in a GL context
-  of low priority, so the head unit's own screens go first. The CPU only
+  of low priority, so the head unit's own screens go first. While the whole
+  picture moves both go in one turn of the GPU, the coding made for what the
+  comparison is expected to find, and done again when it finds otherwise. The CPU only
   submits the work, places the tiles and writes them. Pictures that did not
   change are found with one comparison and cost nothing more. Frames are read
   back only for what the CPU does: the exact picture of a map at rest, a small
@@ -310,7 +313,8 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   kept in `state/shaders` for the next start. If it cannot be loaded or a step
   of it fails, the service logs why and ends with an error, and systemd starts
   it again: nothing falls back to the CPU unseen. The status has a
-  line with the pictures taken, compared, coded and read back.
+  line with the pictures taken, compared, coded (and how many of those with
+  their comparison) and read back.
 - **Levels.** With tiles a video is drawn with the levels it came with, and
   `level_bits` only says which differences are noise: levels equal once
   rounded by it are the same. Without tiles the levels drawn are rounded.
