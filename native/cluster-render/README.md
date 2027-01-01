@@ -298,6 +298,19 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   those coded coarsely are written again, better. A write never touches what
   the shown picture is drawn from (`src/tile_upload.h`), so a refused one
   leaves it as it was.
+- **On the head unit's GPU.** A client can leave a video's frames in the
+  GPU's memory ([PROTOCOL.md](PROTOCOL.md#pictures)). The service then finds
+  the changed tiles and codes them there (`src/gpu_tiles.*`), in a GL context
+  of low priority, so the head unit's own screens go first. The CPU only
+  submits the work, places the tiles and writes them. Pictures that did not
+  change are found with one comparison and cost nothing more. Frames are read
+  back only for what the CPU does: the exact picture of a map at rest, a small
+  change among noise, several videos composed into one. The GPU code is loaded
+  and compiled on a thread of its own when a client first asks for it, and
+  kept in `state/shaders` for the next start. If it cannot be loaded or a step
+  of it fails, the service logs why and ends with an error, and systemd starts
+  it again: nothing falls back to the CPU unseen. The status has a
+  line with the pictures taken, compared, coded and read back.
 - **Levels.** With tiles a video is drawn with the levels it came with, and
   `level_bits` only says which differences are noise: levels equal once
   rounded by it are the same. Without tiles the levels drawn are rounded.
@@ -388,7 +401,7 @@ pack: n=12 ... pool_mean=4100 pool_p95=5200 pool_max=6020
 | `take` | copying a frame into the layer, without video tiles rounding its levels on the way (one pass): out of the client's message or shared slot when it arrives. With `map_updates` and two or more slots the slot is held and copied when the layer stages it; one the tiles are coded from is copied only on attach, on becoming a composite's source, or after a whole exact write |
 | `tiles` | comparing the frame with what the buffer holds, 64x64 tile by tile, and planning the write (whole, rects, quiet tiles); also the packed picture's comparison and held tiles' check |
 | `trim` | narrowing a map's planned rects to the bytes that differ (`map_updates`) |
-| `pack` | finding and coding the tiles that changed, on the loop thread; or packing 4x4 blocks: the picture's on the loop thread and two helpers, or with `always_packed` finding the blocks that changed and packing those; `pool_…` is the CPU time of every packing thread together |
+| `pack` | finding and coding the tiles that changed, on the loop thread (on the GPU: submitting that and waiting for it); or packing 4x4 blocks: the picture's on the loop thread and two helpers, or with `always_packed` finding the blocks that changed and packing those; `pool_…` is the CPU time of every packing thread together |
 | `map` | the map's block dictionary and its diff with the bank written before (`map_updates`) |
 | `write` | handing the rects to the renderer (`setData`), each rect's rows gathered first |
 | `stage` | a layer's update once its frame clock and the budget let it go, the steps above included (`take` only for a slot copied as it is staged); updates that find nothing to write count too |

@@ -68,7 +68,7 @@ T = $(BUILD)/target
 H = $(BUILD)/host
 
 KIT_SRC  = kit/dirty_tiles.cpp kit/yuv_atlas.cpp kit/block_pack.cpp kit/video_tiles.cpp
-CORE_SRC = src/slots.cpp src/governor.cpp src/stack.cpp src/recv_buffer.cpp src/layer.cpp src/map_upload.cpp src/tile_upload.cpp src/stage_times.cpp src/video_layer.cpp \
+CORE_SRC = src/slots.cpp src/governor.cpp src/stack.cpp src/recv_buffer.cpp src/layer.cpp src/map_upload.cpp src/tile_upload.cpp src/gpu_tiles.cpp src/stage_times.cpp src/video_layer.cpp \
            src/video_composite.cpp src/mesh_layer.cpp src/occlusion.cpp src/asset.cpp src/canvas.cpp src/curves.cpp src/compositor.cpp src/scene_file.cpp \
            src/scene_edit.cpp src/text_layer.cpp \
            src/server.cpp src/service.cpp src/dcsm2_port.cpp src/dcsm27_port.cpp src/ramses_console.cpp \
@@ -87,7 +87,7 @@ CPP_TESTS = $(H)/log_test $(H)/stage_times_test $(H)/slots_test $(H)/governor_te
 	$(H)/tile_video_test $(H)/occlusion_test $(H)/widget_memory_test \
 	$(H)/service_test $(H)/idle_memory_test \
 	$(H)/dcsm2_port_test $(H)/ramses_console_test $(H)/ramses_dlt_test $(H)/dcsm27_port_test $(H)/generation_test $(H)/holds_test \
-	$(H)/head_unit_test $(H)/refused_test $(H)/recv_buffer_test $(H)/scene_test $(H)/settings_test $(H)/text_gl_check $(H)/tile_gl_check \
+	$(H)/head_unit_test $(H)/refused_test $(H)/recv_buffer_test $(H)/scene_test $(H)/settings_test $(H)/text_gl_check $(H)/tile_gl_check $(H)/gpu_tiles_check \
 	$(H)/loss_guard_test
 
 all: test
@@ -99,9 +99,11 @@ all: test
 OCC_PART_IDS = 0 1 2 3 4 5 6 7
 IDLE_PARTS = alone clients session
 TILE_PARTS = store motion pictures slots compositor
+GPU_PARTS = coder padded
+GPU_LAYER_PARTS = motion pan held again leftovers forth failures fails sparse noise levels
 KIT_RUNS = $(patsubst $(H)/%_test,run-%,$(KIT_TESTS))
-CPP_RUNS = $(patsubst $(H)/%_test,run-%,$(filter-out $(H)/occlusion_test $(H)/idle_memory_test $(H)/tile_video_test $(H)/text_gl_check $(H)/tile_gl_check,$(CPP_TESTS))) \
-	$(addprefix run-occlusion.,$(OCC_PART_IDS)) $(addprefix run-idle_memory.,$(IDLE_PARTS)) $(addprefix run-tile_video.,$(TILE_PARTS)) run-text_gl_check run-tile_gl_check
+CPP_RUNS = $(patsubst $(H)/%_test,run-%,$(filter-out $(H)/occlusion_test $(H)/idle_memory_test $(H)/tile_video_test $(H)/text_gl_check $(H)/tile_gl_check $(H)/gpu_tiles_check,$(CPP_TESTS))) \
+	$(addprefix run-occlusion.,$(OCC_PART_IDS)) $(addprefix run-idle_memory.,$(IDLE_PARTS)) $(addprefix run-tile_video.,$(TILE_PARTS)) run-text_gl_check run-tile_gl_check $(addprefix run-gpu_tiles.,$(GPU_PARTS)) $(addprefix run-tile_video.gpu-,$(GPU_LAYER_PARTS)) run-service_pictures
 RUN_JOBS ?= $(JOBS)
 
 test:
@@ -123,6 +125,9 @@ run-idle_memory.%: $(H)/idle_memory_test
 run-tile_video.%: $(H)/tile_video_test
 	$(H)/tile_video_test $*
 
+run-service_pictures: $(H)/service_test
+	$(H)/service_test pictures
+
 run-head_unit: $(H)/head_unit_test
 	$(H)/head_unit_test test/head_unit_cases.jsonl
 
@@ -134,6 +139,9 @@ run-text_gl_check: $(H)/text_gl_check
 
 run-tile_gl_check: $(H)/tile_gl_check
 	$(H)/tile_gl_check
+
+run-gpu_tiles.%: $(H)/gpu_tiles_check
+	$(H)/gpu_tiles_check $*
 
 test-js: $(H)/host_service
 	$(NODE) js/test/client_test.js $(H)/host_service
@@ -190,7 +198,7 @@ $(H)/stage_times_test: $(O)/test/stage_times_test.o $(O)/src/stage_times.o
 
 $(addprefix $(H)/,$(addsuffix _test,log slots ramses_console governor ceiling widget_memory compositor \
 		video_composite tile_video occlusion dcsm2_port dcsm27_port loss_guard scene settings)):
-	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread
+	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread -ldl
 
 $(H)/log_test: $(O)/test/log_test.o $(O)/src/log.o
 $(H)/slots_test: $(O)/test/slots_test.o $(O)/src/slots.o $(O)/src/governor.o $(O)/src/log.o
@@ -245,14 +253,18 @@ $(H)/text_gl_check: $(O)/test/text_gl_check.o $(CORE_OBJ)
 $(H)/tile_gl_check: $(O)/test/tile_gl_check.o $(CORE_OBJ)
 	$(CXX) $(CXXFLAGS) -o $@ $^ -ldl -lpthread
 
+# The tiles coded on a GPU, here Mesa's software renderer, likewise.
+$(H)/gpu_tiles_check: $(O)/test/gpu_tiles_check.o $(CORE_OBJ)
+	$(CXX) $(CXXFLAGS) -o $@ $^ -ldl -lpthread
+
 $(H)/service_test: $(O)/test/service_test.o $(CORE_OBJ) $(O)/client/client.o $(O)/client/text.o
-	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread
+	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread -ldl
 
 $(H)/idle_memory_test: $(O)/test/idle_memory_test.o $(CORE_OBJ) $(O)/client/client.o $(O)/client/text.o
-	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread
+	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread -ldl
 
 $(H)/host_service: $(O)/test/host_service.o $(CORE_OBJ)
-	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread
+	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread -ldl
 
 $(H)/map_upload_test: $(KO)/test/map_upload_test.o $(KO)/kit/map_geometry.o $(KO)/kit/dirty_tiles.o
 	$(CXX) $(CXXFLAGS) -o $@ $^
@@ -366,7 +378,7 @@ $(T)/cluster-render-idrive7: $(SHARED_OBJ) $(addprefix $(T)/idrive7/,$(UNIT_SRC:
 
 $(T)/cluster-render-idrive8: $(SHARED_OBJ) $(addprefix $(T)/idrive8/,$(UNIT8_SRC:.cpp=.o)) \
 		$(T)/stub/$(RAMSES27_SONAME)
-	g++ $(IDRIVE8_FLAGS) $(LD_UNIT) -o $@ $^
+	g++ $(IDRIVE8_FLAGS) $(LD_UNIT) -o $@ $^ -ldl
 	strip $@
 	$(PYTHON) tools/ramses_abi.py check-imports $@ abi/libramses27.symbols
 
@@ -386,7 +398,7 @@ $(T)/ramses_check: test/ramses_check.cpp test/test_ok.h test/test_dir.h test/fak
 		$(wildcard abi/include/ramses19/*.h) \
 		$(T)/stub/$(RAMSES_SONAME)
 	g++ $(CXXFLAGS) $(CPPFLAGS) -Wl,--dynamic-linker=/lib/ld-linux-x86-64.so.2 -pthread -o $@ test/ramses_check.cpp \
-		src/graph_ramses19.cpp $(CORE_SRC) $(KIT_SRC) $(T)/stub/$(RAMSES_SONAME)
+		src/graph_ramses19.cpp $(CORE_SRC) $(KIT_SRC) $(T)/stub/$(RAMSES_SONAME) -ldl
 
 # RAMSES's console and DLT under the unit's own dlt-daemon (test/dlt_check.py).
 # ROOTFS has the unit's libramses and its libraries, /usr/bin/dlt-daemon,
@@ -426,7 +438,7 @@ $(T)/ramses_check27: test/ramses_check.cpp test/test_ok.h test/test_dir.h test/f
 		$(T)/stub/$(RAMSES27_SONAME)
 	g++ $(CXXFLAGS) $(CPPFLAGS27) -DCRS_RAMSES27 -Wl,--dynamic-linker=/lib/ld-linux-x86-64.so.2 -pthread -o $@ \
 		test/ramses_check.cpp src/graph_ramses27.cpp $(CORE_SRC) $(KIT_SRC) \
-		$(T)/stub/$(RAMSES27_SONAME)
+		$(T)/stub/$(RAMSES27_SONAME) -ldl
 
 # The C++ client for native producers on the unit, as a static library.
 $(T)/libcluster_render_client.a: $(CLIENT_SRC) include/cluster_render/client.h include/cluster_render/protocol.h \

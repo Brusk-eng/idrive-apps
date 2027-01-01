@@ -604,6 +604,8 @@ public:
     /* Packed video goes as tiles (tile_upload.h), whose shader is GLSL ES
      * 3.00, unless the renderer refuses it; off: as 4x4 blocks. */
     void set_video_tiles(bool on) { video_tiles_ = on; }
+    /* It does, as far as is known before the first packed video. */
+    bool tiled() const { return video_tiles_ && (!tiles_tried_ || edge_fx_[3]); }
     /* Scene files' animation sequences can be played (Gpu::sequences). */
     bool sequences() { return gpu_->sequences(); }
     static const int64_t kFadeStepMs = 50;

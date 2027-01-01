@@ -63,7 +63,7 @@ WOC_SRC = src/main.cpp src/refused.cpp src/video_producer.cpp src/freeze_watch.c
           src/route_box.cpp src/guidance_hook.cpp src/guidance_link.cpp \
           src/keys.cpp src/map_state.cpp src/opt_in.cpp \
           src/udp_source.cpp src/avb_source.cpp src/framing_probe.cpp src/rtp_h264.cpp src/sps_info.cpp \
-          src/decoder_msdk.cpp src/nal_reader.cpp src/stream_health.cpp src/keyframe_ask.cpp src/layout_state.cpp src/picture_share.cpp \
+          src/decoder_msdk.cpp src/va_pictures.cpp src/nal_reader.cpp src/stream_health.cpp src/keyframe_ask.cpp src/layout_state.cpp src/picture_share.cpp \
           $(KIT)/map_geometry.cpp $(KIT)/yuv_atlas.cpp \
           $(KIT)/block_pack.cpp
 CR_SRC  = $(CR)/client/client.cpp $(CR)/client/protocol.cpp
@@ -182,13 +182,19 @@ node-rollback.%:
 node-%:
 	umask 077 && $(WATCHER_ENV) $(NODE) patch/test/$*_test.js $(record_pass)
 
-CPP_RUNS = $(patsubst $(BUILD)/host/%_test,run-%,$(filter-out $(LINUX_TESTS),$(CPP_TESTS))) run-linux run-kit
+CPP_RUNS = $(patsubst $(BUILD)/host/%_test,run-%,$(filter-out $(LINUX_TESTS),$(CPP_TESTS))) run-linux run-map_feed_gpu run-producer_gpu run-kit
 
 test-cpp: $(CPP_TESTS)
 	$(MAKE) -j$(RUN_JOBS) $(SYNC) $(CPP_RUNS)
 
 run-%: $(BUILD)/host/%_test
 	$(BUILD)/host/$*_test
+
+run-map_feed_gpu: $(BUILD)/host/map_feed_test
+	$< gpu
+
+run-producer_gpu: $(BUILD)/host/video_producer_test
+	$(if $(LINUX_TESTS),$< gpu,@echo 'video_producer_test gpu: Linux only (make test-x86)')
 
 run-linux: $(LINUX_TESTS)
 	$(if $(LINUX_TESTS),$(foreach t,$(LINUX_TESTS),$(t) &&) true,@echo 'refused_test, video_producer_test, picture_share_test: Linux only (make test-x86)')
@@ -213,11 +219,11 @@ test-firmware:
 	@test -n "$(ROOTFS)" || { echo "set ROOTFS (a copy of the unit's root file system)"; exit 2; }
 	sh patch/test/firmware/run.sh "$(ROOTFS)"
 
-DEC_SRC = test/decoder_test.cpp test/fake_msdk.cpp src/decoder_msdk.cpp src/nal_reader.cpp $(KIT)/yuv_atlas.cpp $(CR)/src/log.cpp
-VP_SRC = test/video_producer_test.cpp test/fake_msdk.cpp src/video_producer.cpp src/decoder_msdk.cpp src/nal_reader.cpp \
+DEC_SRC = test/decoder_test.cpp test/fake_msdk.cpp test/fake_va_pictures.cpp $(CR_SRC) src/decoder_msdk.cpp src/nal_reader.cpp $(KIT)/yuv_atlas.cpp $(CR)/src/log.cpp
+VP_SRC = test/video_producer_test.cpp test/fake_msdk.cpp test/fake_va_pictures.cpp $(CR_SRC) src/video_producer.cpp src/decoder_msdk.cpp src/nal_reader.cpp \
          src/rtp_h264.cpp src/framing_probe.cpp src/sps_info.cpp src/stream_health.cpp src/freeze_watch.cpp \
          src/h264_source.cpp src/udp_source.cpp src/avb_source.cpp src/layout_state.cpp $(KIT)/yuv_atlas.cpp $(CR)/src/log.cpp
-LSW_SRC = test/layout_sw_test.cpp test/msdk_sw.cpp src/decoder_msdk.cpp src/nal_reader.cpp $(KIT)/yuv_atlas.cpp $(CR)/src/log.cpp
+LSW_SRC = test/layout_sw_test.cpp test/msdk_sw.cpp test/fake_va_pictures.cpp $(CR_SRC) src/decoder_msdk.cpp src/nal_reader.cpp $(KIT)/yuv_atlas.cpp $(CR)/src/log.cpp
 
 test-msdk-sw:
 	@test -n "$(MFXSW)" || { echo "set MFXSW (a folder with the unit's libmfxsw64.so and libva.so.1)"; exit 2; }
@@ -275,7 +281,7 @@ $(foreach t,$(CONFIG_TESTS),$(eval $(call host_test,$t,test/$(t)_test.cpp src/$(
 $(eval $(call host_test,decoder,$(DEC_SRC)))
 $(eval $(call host_test,video_producer,$(VP_SRC)))
 $(eval $(call host_test,layout_sw,$(LSW_SRC),-ldl))
-$(eval $(call host_test,map_feed,$(MF_SRC)))
+$(eval $(call host_test,map_feed,$(MF_SRC),-ldl))
 $(eval $(call host_test,rtp_h264,test/rtp_h264_test.cpp src/rtp_h264.cpp src/nal_reader.cpp))
 $(eval $(call host_test,udp_probe,test/udp_probe_test.cpp src/framing_probe.cpp))
 $(eval $(call host_test,stream_health,test/stream_health_test.cpp src/stream_health.cpp $(CR)/src/log.cpp))

@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-Nothing changes on the car: a build's output is gone from the source.
+On iDrive 7, a moving map takes much less of the head unit's processor: its
+pictures stay on the graphics chip. Cluster renderer needs its update too.
+While the HUD map is on, or another app reads the map's pictures, it works as
+before.
 
 ## 0.21.13
 

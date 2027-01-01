@@ -54,6 +54,7 @@ MapFeed::MapFeed(const FeedConfig &cfg)
          * counts, and no status request is outstanding on it. */
         refused_.clear();
         status_asked_ = false;
+        held_new_ = held_new_ || held_pic_;   /* the client keeps no such frame for the layer it makes again */
         target_states_.clear();   /* each target's comes again on this connection */
         log_info("render: connected to the cluster renderer (%s; %s)", client_.backend.c_str(), client_.targets.c_str());
         /* the target's size in this hello other than the one the layer was
@@ -112,6 +113,8 @@ MapFeed::MapFeed(const FeedConfig &cfg)
             return;
         }
         log_error("render: %s refused: %s", op.c_str(), reason.c_str());
+        if (op == "pictures")
+            failure_ = reason;
         if (op == "layer") {
             refused_ = reason;
             /* the hosted layer refused: on the feed's own target (poll) */
@@ -229,9 +232,7 @@ void MapFeed::make_layer()
     }
     /* a VPP-made picture is of no use to a layer of another part, or none */
     if (held_part_.set() && held_part_ != part_) {
-        held_part_ = OutputPart();
-        held_.clear();
-        held_new_ = false;
+        drop_held();
     }
     if (cfg_.always_packed) {
         /* the size first: only the renderer's answer changes on a reconnect */
@@ -452,9 +453,7 @@ void MapFeed::set_frame_size(uint32_t w, uint32_t h, const HudPart &hud)
     cfg_.video.w = w;
     cfg_.video.h = h;
     /* nothing of the size before goes to the new layer */
-    held_.clear();
-    held_new_ = elsewhere_ = in_worker_ = false;
-    held_part_ = OutputPart();
+    drop_held();
     if (layer_) {
         client_.drop(layer_);
         layer_ = 0;
@@ -581,6 +580,7 @@ void MapFeed::poll(int64_t now_ms, short revents)
 {
     if (client_.fd() < 0 || (revents & (POLLIN | POLLOUT | POLLHUP | POLLERR)))
         client_.poll(now_ms);
+    client_.sweep();
     if (remake_) {
         remake_ = false;
         log_warn("render: the hosted layer refused: the map on %s instead, until the host changes", cfg_.target.c_str());
@@ -639,6 +639,7 @@ void MapFeed::offer(std::vector<uint8_t> *atlas, uint64_t id, int64_t now_ms)
     } else {
         id_ = id;
         held_new_ = elsewhere_ = in_worker_ = false;
+        held_pic_.reset();
     }
     send_pending(now_ms);
     count_second(now_ms);
@@ -658,6 +659,48 @@ void MapFeed::offer_part(std::vector<uint8_t> *atlas, uint64_t id, const OutputP
     count_second(now_ms);
 }
 
+bool MapFeed::wants_pictures() const
+{
+    return layer_ && client_.takes_pictures() && lo_.visible && (!scaling_ || part_.set());
+}
+
+bool MapFeed::pictures(const std::shared_ptr<const cr::PictureSet> &set)
+{
+    return set && wants_pictures() && client_.pictures(layer_, set) == cr::Client::PicturesState::Taken;
+}
+
+void MapFeed::offer_picture(const std::shared_ptr<const cr::Picture> &picture, uint64_t id, const OutputPart &part,
+                            int64_t now_ms)
+{
+    if (part != part_ || (scaling_ && !part_.set()))
+        return;   /* made for a part the layer no longer shows, or for none */
+    if (layer_ && client_.connected()) {
+        frames_++;
+        offered_++;
+    }
+    drop_held();
+    id_ = id;
+    held_pic_ = picture;
+    held_part_ = part;
+    held_new_ = true;
+    if (sending() && !unseen() && !awaiting(now_ms) && worker_.idle())
+        held_new_ = !send_held();
+    count_second(now_ms);
+}
+
+bool MapFeed::send_held()
+{
+    return held_pic_ ? client_.picture(layer_, held_pic_, id_) : client_.frame(layer_, &held_, id_);
+}
+
+void MapFeed::drop_held()
+{
+    held_.clear();
+    held_pic_.reset();
+    held_part_ = OutputPart();
+    held_new_ = elsewhere_ = in_worker_ = false;
+}
+
 void MapFeed::repeat(uint64_t id, int64_t now_ms)
 {
     id_ = id;
@@ -675,7 +718,7 @@ void MapFeed::send_newest()
     if (!held_new_)
         client_.repeat(layer_, id_);
     else if (!elsewhere_ && (!scaling_ || (held_part_.set() && worker_.idle())))
-        held_new_ = !client_.frame(layer_, &held_, id_);
+        held_new_ = !send_held();
 }
 
 void MapFeed::send_pending(int64_t now_ms)
@@ -689,9 +732,9 @@ void MapFeed::send_pending(int64_t now_ms)
             client_.frame(layer_, &scaled_, sid);
     }
     /* a VPP-made picture goes as it is, after the worker's */
-    if (held_part_.set()) {
+    if (held_part_.set() || held_pic_) {
         if (held_new_ && sending() && worker_.idle() && !unseen() && !awaiting(now_ms))
-            held_new_ = !client_.frame(layer_, &held_, id_);
+            held_new_ = !send_held();
         return;
     }
     if (!scaling_ || !held_new_ || elsewhere_ || in_worker_ || !sending() || now_ms < next_send_ms_ ||
@@ -718,6 +761,7 @@ void MapFeed::send_pending(int64_t now_ms)
 void MapFeed::hold(std::vector<uint8_t> *atlas, uint64_t id)
 {
     id_ = id;
+    held_pic_.reset();
     held_.swap(*atlas);
     held_new_ = true;
     elsewhere_ = in_worker_ = false;
@@ -727,6 +771,7 @@ void MapFeed::hold(std::vector<uint8_t> *atlas, uint64_t id)
 void MapFeed::changed(uint64_t id)
 {
     id_ = id;
+    held_pic_.reset();
     held_new_ = elsewhere_ = true;
     in_worker_ = false;
 }
@@ -739,7 +784,7 @@ bool MapFeed::wants_picture(int64_t now_ms) const
 
 bool MapFeed::latest(std::vector<uint8_t> *out) const
 {
-    if (elsewhere_ || in_worker_ || held_part_.set())
+    if (elsewhere_ || in_worker_ || held_part_.set() || held_pic_)
         return false;
     if (scaling_ ? held_.empty() : !held_new_)
         return layer_ && !scaling_ && client_.latest(layer_, out);
@@ -796,8 +841,8 @@ void MapFeed::send_at_hand()
     if (!sending())
         return;
     std::vector<uint8_t> copy;
-    if (held_new_)
-        send_newest();
+    if (held_new_ || held_pic_)
+        held_new_ = held_pic_ ? !send_held() : (send_newest(), held_new_);
     else if (client_.latest(layer_, &copy))
         client_.frame(layer_, &copy, id_);
 }
@@ -848,7 +893,9 @@ int64_t MapFeed::wake_in_ms(int64_t now_ms) const
 
 void MapFeed::keep_newest()
 {
-    if (held_part_.set()) {   /* the layer's last VPP-made picture, for a layer of its part */
+    if (held_pic_) {
+        held_new_ = true;
+    } else if (held_part_.set()) {   /* the layer's last VPP-made picture, for a layer of its part */
         if (!held_new_)
             held_new_ = client_.latest(layer_, &held_);
     } else if (scaling_)

@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-Nothing changes on the car: a build's output is gone from the source.
+On iDrive 7, a moving map takes much less of the head unit's processor: the
+graphics chip prepares it for the cluster. Maps on cluster needs its update
+too.
 
 ## 0.11.13
 

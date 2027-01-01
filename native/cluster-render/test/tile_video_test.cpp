@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
 #include "../kit/block_pack.h"
@@ -40,6 +41,16 @@ static void ok(const char *name, bool cond)
 {
     std::printf("%-4s %s\n", cond ? "ok" : "FAIL", name);
     if (!cond) failures++;
+}
+
+/* The frames go as pictures on the GPU, here Mesa's software renderer. */
+static std::shared_ptr<TileGpu> gpu;
+static void give(VideoLayer &l, const Bytes &f, int64_t now)
+{
+    if (gpu)
+        l.offer(gpu->upload(f.data(), l.video().w, l.video().h), gpu, now);
+    else
+        l.offer(f.data(), now);
 }
 
 static Bytes tiles_rgb(const Bytes &texture, uint32_t w, uint32_t h, unsigned bank)
@@ -226,12 +237,12 @@ static void test_motion()
         map.push_back(map_picture(W, H, i));
     for (const uint64_t rate : {5500 * 1024, 3000 * 1024, 2000 * 1024, 300 * 1024}) {
         Play p(rate);
-        p.layer.offer(map[0].data(), p.now);
+        give(p.layer, map[0], p.now);
         p.attach(&p.g);
         size_t frames = 0, bytes = 0;
         double worst = 99;
         for (int i = 1; i <= 150; i++) {
-            p.layer.offer(map[(size_t)i % 12].data(), p.now);
+            give(p.layer, map[(size_t)i % 12], p.now);
             p.run(33 + (i % 3 == 0), &p.g);
             if (i == 60)
                 frames = p.frames, bytes = p.bytes;
@@ -247,10 +258,10 @@ static void test_motion()
     }
     /* Still again: the exact atlas comes back. */
     Play p(5500 * 1024);
-    p.layer.offer(map[0].data(), p.now);
+    give(p.layer, map[0], p.now);
     p.attach(&p.g);
     for (int i = 1; i < 40; i++) {
-        p.layer.offer(map[(size_t)i % 12].data(), p.now);
+        give(p.layer, map[(size_t)i % 12], p.now);
         p.run(33, &p.g);
     }
     const bool moved = Play::tiles(&p.g);
@@ -268,7 +279,7 @@ static void test_pan()
 {
     Play p(5500 * 1024);
     Bytes f((size_t)W * H * 3 / 2, 128);
-    p.layer.offer(f.data(), p.now);
+    give(p.layer, f, p.now);
     p.attach(&p.g);
     /* The ground's first row: a third of the picture changes, then less. */
     for (const size_t poor : {320, 384, 448}) {
@@ -280,7 +291,7 @@ static void test_pan()
                 f[0] ^= 64;   /* the marker alone, for one frame */
             else
                 std::fill(f.begin() + W * first, f.begin() + W * H, 40 + 16 * (i % 12));
-            p.layer.offer(f.data(), p.now);
+            give(p.layer, f, p.now);
             p.run(34, &p.g);
             stable = stable && (Play::tiles(&p.g) || !tiles);
             tiles = Play::tiles(&p.g);
@@ -290,7 +301,7 @@ static void test_pan()
         ok(b, tiles && stable && p.frames - before == 48);
         for (int i = 0; i < 10; i++) {
             f[0] ^= 64;
-            p.layer.offer(f.data(), p.now);
+            give(p.layer, f, p.now);
             p.run(34, &p.g);
         }
         ok("  then a marker alone: the exact picture", !Play::tiles(&p.g) && Play::rgb(&p.g) == exact_rgb(f, W, H));
@@ -301,15 +312,15 @@ static void test_held()
 {
     for (const bool always : {false, true}) {
         Play p(2000 * 1024, always);
-        p.layer.offer(map_picture(W, H, 0).data(), p.now);
+        give(p.layer, map_picture(W, H, 0), p.now);
         p.attach(&p.g);
         for (int i = 1; i < 30; i++) {
-            p.layer.offer(map_picture(W, H, i % 5).data(), p.now);
+            give(p.layer, map_picture(W, H, i % 5), p.now);
             p.run(33, &p.g);
         }
         /* Another layer spends all but 2000 bytes. */
         p.run(200, &p.g);
-        p.layer.offer(map_picture(W, H, 8).data(), p.now);
+        give(p.layer, map_picture(W, H, 8), p.now);
         p.pacer.ready(p.now);
         p.pacer.spend((uint64_t)(p.pacer.allowance() - 2000));
         const size_t at = p.bytes;
@@ -365,7 +376,7 @@ static void test_moves_again()
                 }
             };
             auto offer = [&](const Bytes &f) {
-                layer.offer(f.data(), now);
+                give(layer, f, now);
                 wake = now;
             };
             offer(map[0]);
@@ -409,7 +420,7 @@ static void test_leftovers()
     Play p(5500 * 1024, true);
     Bytes map = map_picture(W, H, 0);
     std::memset(&map[0], 60, (size_t)W * 64);
-    p.layer.offer(map.data(), p.now);
+    give(p.layer, map, p.now);
     p.attach(&p.g);
     p.run(3000, &p.g);
     for (uint32_t y = 0; y < 64; y++) {
@@ -417,7 +428,7 @@ static void test_leftovers()
         if (y < 16)
             std::memset(&map[(size_t)y * W], 120, 16);
     }
-    p.layer.offer(map.data(), p.now);
+    give(p.layer, map, p.now);
     p.run(3000, &p.g);
     const Bytes got = Play::rgb(&p.g), want = exact_rgb(map, W, H);
     int most = 0;
@@ -438,14 +449,14 @@ static void test_back_and_forth()
             map.push_back(map_picture(W, H, i * 9));
             want.push_back(exact_rgb(map.back(), W, H));
         }
-        p.layer.offer(map[0].data(), p.now);
+        give(p.layer, map[0], p.now);
         p.attach(&p.g);
         p.run(400, &p.g);
         double worst = 99;
         const int order[] = {1, 2, 1, 0, 0, 2, 2, 1, 0, 1, 1, 0, 2, 0, 2, 1};
         for (size_t i = 0; i < 48; i++) {
             const int k = order[i % 16];
-            p.layer.offer(map[(size_t)k].data(), p.now);
+            give(p.layer, map[(size_t)k], p.now);
             p.run(i % 7 == 3 ? 700 : i % 5 == 2 ? 160 : 130, &p.g);   /* some long enough for the exact picture */
             worst = std::min(worst, psnr(Play::rgb(&p.g), want[(size_t)k]));
         }
@@ -460,17 +471,17 @@ static void test_failures()
 {
     for (const bool always : {false, true}) {
         Play p(3000 * 1024, always);
-        p.layer.offer(map_picture(W, H, 0).data(), p.now);
+        give(p.layer, map_picture(W, H, 0), p.now);
         p.attach(&p.g);
         for (int i = 1; i < 30; i++) {
-            p.layer.offer(map_picture(W, H, i % 5).data(), p.now);
+            give(p.layer, map_picture(W, H, i % 5), p.now);
             p.run(33, &p.g);
         }
         ok(always ? "always_packed: tiles drawn" : "tiles drawn", Play::tiles(&p.g));
         const Bytes before = Play::rgb(&p.g);
         /* A write refused part way, and the target flushed for something else. */
         p.g.write_budget = 20000;
-        p.layer.offer(map_picture(W, H, 7).data(), p.now);
+        give(p.layer, map_picture(W, H, 7), p.now);
         Stage s = Stage::Idle;
         for (int i = 0; i < 200 && s == Stage::Idle; i++)
             s = p.tick(&p.g);
@@ -494,18 +505,56 @@ static void test_failures()
         p.attach(&again);
         p.run(1500, &again);
         ok("  a new scene: the newest picture whole", psnr(Play::rgb(&again), want) > 34);
-        p.layer.offer(map_picture(W, H, 9).data(), p.now);
+        give(p.layer, map_picture(W, H, 9), p.now);
         p.run(300, &again);
         ok("  and the next", psnr(Play::rgb(&again), exact_rgb(map_picture(W, H, 9), W, H)) > 32);
         p.layer.detach(false);
     }
 }
 
+/* The GPU fails at any step of a write: what is shown stays as it was. */
+struct Failing : TileGpu {
+    int left = -1;   /* waits until it does; -1: never */
+protected:
+    bool wait() override { return left && (left < 0 || left--) ? TileGpu::wait() : fail("the test's"); }
+};
+static void test_gpu_fails()
+{
+    const std::shared_ptr<TileGpu> whole = gpu;
+    for (const bool always : {false, true}) {
+        bool stays = true, told = true;
+        for (int at = 0; at < 4; at++) {
+            const auto g = std::make_shared<Failing>();
+            std::string why;
+            while (g->state(W, H, &why) == TileGpu::State::Starting)
+                usleep(2000);
+            gpu = g;
+            Play p(3500 * 1024, always);
+            give(p.layer, map_picture(W, H, 0), p.now);
+            p.attach(&p.g);
+            for (int i = 1; i < 12; i++) {
+                give(p.layer, map_picture(W, H, i % 5), p.now);
+                p.run(34, &p.g);
+            }
+            const Bytes before = Play::rgb(&p.g);
+            g->left = at;
+            give(p.layer, map_picture(W, H, 7), p.now);
+            p.run(34, &p.g);
+            told = told && g->failed() == (at < 2);
+            p.g.flush(1);
+            stays = stays && (!g->failed() || Play::rgb(&p.g) == before);
+            p.layer.detach(false);
+        }
+        ok(always ? "always_packed: the GPU fails in a write: the picture before it stays" : "the GPU fails in a write: the picture before it stays", stays && told);
+    }
+    gpu = whole;
+}
+
 static void test_sparse()
 {
     Play p(2000 * 1024, true);
     Bytes map = map_picture(W, H, 0);
-    p.layer.offer(map.data(), p.now);
+    give(p.layer, map, p.now);
     p.attach(&p.g);
     p.run(100, &p.g);
     const double first = psnr(Play::rgb(&p.g), exact_rgb(map, W, H));
@@ -525,7 +574,7 @@ static void test_sparse()
         Bytes f = map;
         for (uint32_t y = 0; y < 24; y++)
             std::memset(&f[(200 + y) * W + 100 + (size_t)i * 2], 40, 24);
-        p.layer.offer(f.data(), p.now);
+        give(p.layer, f, p.now);
         at = p.bytes;
         p.run(34, &p.g);
         most = std::max(most, p.bytes - at);
@@ -538,6 +587,28 @@ static void test_sparse()
     ok("  the picture kept", right);
 }
 
+/* always_packed: noise the filter drops goes once it has lasted the settle
+ * time, not before. */
+static void test_noise_waits()
+{
+    Play p(5500 * 1024, true);
+    Bytes map = map_picture(W, H, 0);
+    give(p.layer, map, p.now);
+    p.attach(&p.g);
+    p.run(200, &p.g);
+    give(p.layer, map_picture(W, H, 1), p.now);
+    p.run(3000, &p.g);
+    Bytes noisy = map_picture(W, H, 1);
+    for (size_t i = 0; i < (size_t)W * 64; i += 3)
+        noisy[i] = (uint8_t)(noisy[i] + (noisy[i] < 128 ? 6 : -6));
+    const size_t at = p.bytes;
+    give(p.layer, noisy, p.now);
+    p.run(900, &p.g);
+    const bool waits = p.bytes == at;
+    p.run(600, &p.g);
+    ok("always_packed: small differences wait for the settle time, then go", waits && p.bytes > at);
+}
+
 static void test_levels()
 {
     /* Unlimited: exact writes. */
@@ -545,7 +616,7 @@ static void test_levels()
     Bytes map = map_picture(W, H, 3);
     for (size_t i = 0; i < map.size(); i++)
         map[i] = (uint8_t)((map[i] & ~3) | 1);   /* a level a rounding would change, and noise not */
-    p.layer.offer(map.data(), p.now);
+    give(p.layer, map, p.now);
     p.attach(&p.g);
     p.run(50, &p.g);
     ok("levels are drawn as they came", Play::rgb(&p.g) == exact_rgb(map, W, H));
@@ -554,7 +625,7 @@ static void test_levels()
         Bytes noisy = map;
         for (uint8_t &v : noisy)
             v = (uint8_t)(v - std::rand() % 2);
-        p.layer.offer(noisy.data(), p.now);
+        give(p.layer, noisy, p.now);
         p.run(33, &p.g);
     }
     ok("noise within the rounding writes nothing, for 2 s", p.bytes == at);
@@ -894,6 +965,7 @@ int main(int argc, char **argv)
         test_back_and_forth();
         test_failures();
         test_sparse();
+        test_noise_waits();
         test_levels();
     }
     if (runs("slots")) {
@@ -903,6 +975,32 @@ int main(int argc, char **argv)
     }
     if (runs("compositor"))
         test_compositor();
+    /* The layer again with its frames on the GPU, a part each: they take
+     * longer here. */
+    const struct {
+        const char *name;
+        void (*test)();
+    } on_gpu[] = {{"gpu-motion", test_motion}, {"gpu-pan", test_pan}, {"gpu-held", test_held},
+                  {"gpu-again", test_moves_again}, {"gpu-leftovers", test_leftovers}, {"gpu-forth", test_back_and_forth},
+                  {"gpu-failures", test_failures}, {"gpu-fails", test_gpu_fails}, {"gpu-sparse", test_sparse}, {"gpu-noise", test_noise_waits}, {"gpu-levels", test_levels}};
+    for (const auto &t : on_gpu) {
+        if (part != t.name)
+            continue;
+        gpu = std::make_shared<TileGpu>();
+        TileGpu &g = *gpu;
+        std::string why;
+        TileGpu::State s;
+        while ((s = g.state(W, H, &why)) == TileGpu::State::Starting)
+            usleep(2000);
+        if (s == TileGpu::State::Failed) {
+            std::printf("skip: %s\n", why.c_str());
+            return 0;
+        }
+        t.test();
+        std::printf("     %llu pictures compared, %llu coded, %llu read back\n", (unsigned long long)g.stats().compared,
+                    (unsigned long long)g.stats().coded, (unsigned long long)g.stats().read);
+        ok("the GPU did not fail", !g.failed());
+    }
     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);
     return failures ? 1 : 0;
 }

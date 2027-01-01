@@ -28,6 +28,11 @@
  * - only the newest frame waits: a frame not yet written is replaced by each
  *   newer one, so the picture skips ahead. Maps also keep the last upload
  *   of each packed bank for comparison (map_upload.h);
+ * - frames may come as pictures on the head unit's GPU (gpu_tiles.h), for
+ *   tiles only: there a frame is compared with the last, one like it taken as
+ *   a repeat, and a moving picture's tiles are coded, the CPU never seeing a
+ *   pixel. Whatever else needs the pixels (an exact write, a small change
+ *   among noise, a composite) has them read back first;
  * - setData and the flush are checked: on a refusal the newest frame stays
  *   pending and the next write is whole.
  *
@@ -141,6 +146,10 @@ public:
      * layer lets go of it: with keep, not before later frames have taken its
      * place, else once it is copied to be written or superseded. */
     void offer(std::shared_ptr<const uint8_t> slot, int64_t now_ms, bool keep);
+    /* The same as a picture on the GPU, which the layer holds until later
+     * frames have taken its place: at most three. Only when takes_pictures(). */
+    void offer(std::shared_ptr<const GpuPicture> picture, const std::shared_ptr<TileGpu> &gpu, int64_t now_ms);
+    bool takes_pictures() const { return tiles_ != nullptr; }
     /* A frame that is the last one offered again, byte for byte: staged,
      * counted and kept live as that frame would be, with nothing to copy and
      * no plan to make unless tiles are due to settle. */
@@ -342,11 +351,18 @@ private:
      * the buffer holds, the reference the next frame is diffed against, and
      * outlives the scene so the next one starts from it. */
     std::vector<uint8_t> front_, shown_, rect_scratch_;
-    /* The newest frame while it is in a client's slot, in place of front_,
-     * and whether it may stay there past its write. */
-    std::shared_ptr<const uint8_t> slot_;
+    /* The newest frame while it is in a client's slot or on the GPU, in place
+     * of front_, and whether it may stay there past its write. */
+    struct Frame {
+        std::shared_ptr<const uint8_t> px;       /* with a picture: once read back */
+        std::shared_ptr<const GpuPicture> pic;
+        explicit operator bool() const { return px || pic; }
+        void reset() { *this = Frame(); }
+    };
+    Frame slot_;
     bool keep_slot_ = false;
-    const uint8_t *front() const { return slot_ ? slot_.get() : front_.data(); }
+    const uint8_t *pixels(Frame *f);
+    const uint8_t *front() { return slot_ ? pixels(&slot_) : front_.data(); }
     /* Copies it into front_. */
     void take_slot();
     void offered(int64_t now_ms);
@@ -377,10 +393,30 @@ private:
     bool map_banks() const { return !tiles_ && p_.map_updates && p_.w == 1088 && p_.h == 480; }
     /* What the packed blocks or the texture's tiles were made from. For tiles
      * it is the frame in kept_ while that is set: one whose every tile unlike
-     * the picture before was coded (marked_all_: marked with no threshold). */
+     * the picture before was coded (marked_all_: all of them were marked, with
+     * no threshold). */
     std::vector<uint8_t> block_src_, packed_;
-    std::shared_ptr<const uint8_t> kept_;
+    Frame kept_;
     bool marked_all_ = false;
+    bool marked_whole_ = false;   /* and those of the whole picture */
+    /* always_packed: kept_ may take shown_'s place, when it is a picture on
+     * the GPU; into shown_ again, for what compares on the CPU. */
+    void settle_kept();
+    std::shared_ptr<TileGpu> gpu_;
+    /* The last picture that was looked at, whether it is the newest frame
+     * still, and whether what it showed went or needed no write: one like it
+     * is then a repeat. */
+    std::shared_ptr<const GpuPicture> seen_;
+    bool newest_seen_ = false, seen_settled_ = false;
+    void look();
+    /* What the last comparison found, and of which pictures. */
+    std::shared_ptr<const GpuPicture> now_, was_;
+    std::vector<uint32_t> any_, past_;
+    bool compared(const std::shared_ptr<const GpuPicture> &now, const std::shared_ptr<const GpuPicture> &was);
+    /* After mark_tiles(): every tile that differs at all goes, as where the
+     * whole picture moves, or when few differ by less than the threshold. */
+    bool all_go() const;
+    std::shared_ptr<std::vector<uint8_t>> read_[3];   /* pictures read back, used again */
     std::vector<uint8_t> block_mask_, block_scratch_;   /* always_packed's blocks to write, packed */
     std::vector<crk::PixelRect> packed_out_;
     /* hidden_: the tiles hidden this tick (hiding_: any is). held_: tiles a

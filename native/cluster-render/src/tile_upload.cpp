@@ -13,7 +13,8 @@ using crk::kVideoTile;
 using crk::PixelRect;
 
 TileUpload::TileUpload(uint32_t w, uint32_t h)
-    : w_(w), h_(h), across_(crk::tiles_across(w)), down_(crk::tiles_down(h)), pool_(down_ * kTileTexW), coder_(w, h),
+    : w_(w), h_(h), across_(crk::tiles_across(w)), down_(crk::tiles_down(h)), pool_(down_ * kTileTexW),
+      pool_texels_(kTileTexW * (crk::tile_tex_h(w, h) - down_)), coder_(w, h),
       changed_((size_t)across_ * down_, 0), near_(changed_.size(), 0), coarse_(changed_.size(), 0)
 {
     for (auto &t : table_)
@@ -25,6 +26,7 @@ void TileUpload::reset()
     filled_[0] = filled_[1] = false;
     bank_ = 0;
     cursor_ = 0;
+    gpu_price_ = 0;
     mark_all();
 }
 
@@ -79,7 +81,28 @@ size_t TileUpload::mark(const std::vector<PixelRect> &rects, const uint8_t *was,
         changed_[t] = most > threshold;
         near_[t] = most != 0;
     }
-    return (size_t)std::count(changed_.begin(), changed_.end(), 1);
+    return marked();
+}
+
+size_t TileUpload::mark(const std::vector<uint32_t> &any, const std::vector<uint32_t> &past)
+{
+    size_t n = 0;
+    for (uint32_t t = 0; t < tiles(); t++) {
+        near_[t] = any[t / 32] >> t % 32 & 1;
+        changed_[t] |= past[t / 32] >> t % 32 & 1;
+        n += changed_[t];
+    }
+    return n;
+}
+
+bool TileUpload::any_marked() const { return std::memchr(changed_.data(), 1, tiles()) != nullptr; }
+
+size_t TileUpload::near_marked() const
+{
+    size_t n = 0;
+    for (size_t t = 0; t < tiles(); t++)
+        n += near_[t] && !changed_[t];
+    return n;
 }
 
 bool TileUpload::few_marked() const
@@ -113,6 +136,11 @@ void TileUpload::copy_coded(uint8_t *dst, const uint8_t *src)
 /* The rectangles of the headers in stale_, in the bank's tiles; their bytes. */
 size_t TileUpload::cover_headers()
 {
+    /* Most of them: all, which covering them one by one comes to as well. */
+    if ((size_t)std::count(stale_.begin(), stale_.end(), 1) * 4 >= tiles() * 3) {
+        headers_.assign(1, PixelRect{0, 0, across_, down_});
+        return tiles() * 4;
+    }
     crk::cover_cells(&stale_, across_, down_, kMaxHeaderRects, &headers_);
     size_t n = 0;
     for (const PixelRect &r : headers_)
@@ -122,19 +150,27 @@ size_t TileUpload::cover_headers()
 
 size_t TileUpload::free_runs(uint32_t need)
 {
-    const uint32_t texels = kTileTexW * (crk::tile_tex_h(w_, h_) - down_);
+    const uint32_t texels = pool_texels_;
+    if (cursor_ + need > texels)
+        cursor_ = 0;
+    runs_.clear();
+    /* Mostly what the ring comes to next is free: no map of the rest. */
+    const uint32_t from = pool_ + cursor_;
+    bool free = true;
+    if (filled_[bank_])
+        for (const uint32_t h : table_[bank_]) {
+            const uint32_t at = crk::tile_data_at(h), n = crk::tile_data_bytes(h) / 4;
+            free = free && (!n || at + n <= from || at >= from + need);
+        }
+    if (free) {
+        runs_.push_back(Run{from, need});
+        return (size_t)need * 4;
+    }
     used_.assign(texels, 0);
     if (filled_[bank_])
         for (uint32_t h : table_[bank_])
             if (const uint32_t n = crk::tile_data_bytes(h) / 4)
                 std::memset(&used_[crk::tile_data_at(h) - pool_], 1, n);
-    if (cursor_ + need > texels)
-        cursor_ = 0;
-    runs_.clear();
-    if (!std::memchr(&used_[cursor_], 1, need)) {
-        runs_.push_back(Run{pool_ + cursor_, need});
-        return (size_t)need * 4;
-    }
     for (uint32_t at = 0; at < texels;) {
         const void *end = std::memchr(&used_[at], !used_[at], texels - at);
         const uint32_t to = end ? (uint32_t)(static_cast<const uint8_t *>(end) - used_.data()) : texels;
@@ -151,24 +187,19 @@ size_t TileUpload::free_runs(uint32_t need)
     return fit;
 }
 
-bool TileUpload::plan(const uint8_t *atlas, size_t limit)
+size_t TileUpload::pick(size_t limit, bool any)
 {
-    const std::vector<uint32_t> &shown = table_[bank_];
-    std::vector<uint32_t> &next = table_[next_bank()];
+    const std::vector<uint32_t> &shown = table_[bank_], &next = table_[next_bank()];
     const bool whole = !filled_[bank_];
-    coded_.clear();
-    bytes_ = 0;
-    if (!behind_ && !std::memchr(changed_.data(), 1, tiles()))
-        return false;
     /* The most this write's data can take. */
-    size_t need = whole ? tiles() : (size_t)std::count(changed_.begin(), changed_.end(), 1);
-    const bool any = need != 0;
-    need = std::min(std::min(limit, crk::tile_data_max(w_, h_)), (any ? need : tiles()) * kMostTileTexels * 4) / 4;
+    size_t need = whole || !any ? tiles() : marked();
+    need = std::min(std::min(limit, crk::tile_data_max(w_, h_)), need * kMostTileTexels * 4) / 4;
     const size_t free = free_runs((uint32_t)need);
+    run_ = run_used_ = 0;
     /* Kept tiles in the way of this one and the next. */
-    const uint32_t from = pool_ + cursor_, way = (uint32_t)(2 * need), size = (uint32_t)used_.size();
+    const uint32_t from = pool_ + cursor_, way = (uint32_t)(2 * need), size = pool_texels_;
     size_t kept = 0;
-    coder_.clear(any);
+    picked_.clear();
     stale_.resize(tiles());
     for (size_t t = 0; t < tiles(); t++) {
         bool c = whole || changed_[t];
@@ -178,11 +209,54 @@ bool TileUpload::plan(const uint8_t *atlas, size_t limit)
             kept += c ? 0 : n;
         }
         if (c)
-            coder_.add(atlas, (uint32_t)t);
+            picked_.push_back((uint32_t)t);
         stale_[t] = c || !filled_[next_bank()] || next[t] != shown[t];
     }
+    return std::min(free, crk::tile_data_max(w_, h_) - kept);
+}
+
+std::vector<uint32_t> &TileUpload::next_table()
+{
+    std::vector<uint32_t> &next = table_[next_bank()];
+    if (filled_[bank_])
+        next = table_[bank_];
+    filled_[next_bank()] = false;
+    coarse_next_ = coarse_;
+    return next;
+}
+
+uint32_t TileUpload::place(uint32_t n)
+{
+    if (!n)
+        return 0;
+    if (run_used_ + n > runs_[run_].n) {
+        runs_[run_++].n = run_used_;
+        run_used_ = 0;
+    }
+    run_used_ += n;
+    return runs_[run_].at + run_used_ - n;
+}
+
+void TileUpload::placed(size_t data, size_t head)
+{
+    runs_[run_].n = run_used_;
+    next_cursor_ = runs_[run_].at + run_used_ - pool_;
+    runs_.resize(run_ + 1);
+    bytes_ = data + head;
+}
+
+bool TileUpload::plan(const uint8_t *atlas, size_t limit)
+{
+    coded_.clear();
+    bytes_ = 0;
+    if (!behind_ && !any_marked())
+        return false;
+    const bool any = !filled_[bank_] || any_marked();
+    const size_t room = pick(limit, any);
+    coder_.clear(any);
+    for (uint32_t t : picked_)
+        coder_.add(atlas, t);
     size_t head = cover_headers();
-    const size_t room = std::min(free, crk::tile_data_max(w_, h_) - kept);
     size_t data = 0;
     if (any) {
         data = coder_.choose(std::min(limit - head, room));
@@ -212,29 +286,59 @@ bool TileUpload::plan(const uint8_t *atlas, size_t limit)
     }
     if (!coder_.count())
         return false;
-    if (!whole)
-        next = shown;
-    filled_[next_bank()] = false;
-    coarse_next_ = coarse_;
+    std::vector<uint32_t> &next = next_table();
     data_.resize(data);
-    size_t out = 0, run = 0;
-    uint32_t used = 0;
+    size_t out = 0;
     for (size_t i = 0; i < coder_.count(); i++) {
-        const uint32_t t = coder_.tile(i), n = coder_.bytes(i) / 4;
-        if (used + n > runs_[run].n) {
-            runs_[run++].n = used;
-            used = 0;
-        }
-        next[t] = coder_.encode(atlas, i, n ? runs_[run].at + used : 0, data_.data() + out);
+        const uint32_t t = coder_.tile(i), n = coder_.bytes(i);
+        next[t] = coder_.encode(atlas, i, place(n / 4), data_.data() + out);
         coarse_next_[t] = !coder_.best(i);
         coded_.push_back(t);
-        used += n;
-        out += n * 4;
+        out += n;
     }
-    runs_[run].n = used;
-    next_cursor_ = runs_[run].at + used - pool_;
-    runs_.resize(run + 1);
-    bytes_ = data + head;
+    placed(data, head);
+    return true;
+}
+
+bool TileUpload::plan(TileGpu *gpu, const GpuPicture &picture, size_t limit)
+{
+    coded_.clear();
+    bytes_ = 0;
+    const size_t room = pick(limit, true);
+    marks_.assign((tiles() + 31) / 32, 0);
+    for (uint32_t t : picked_)
+        marks_[t / 32] |= 1u << t % 32;
+    const size_t head = cover_headers();
+    TileGpu::Coded c;
+    if (!gpu->code(picture, marks_, std::min(limit - head, room), gpu_price_, kFairPrice, kLeastPrice, &c))
+        return false;
+    gpu_price_ = c.price;
+    fair_bytes_ = head + c.fair;
+    least_bytes_ = head + c.least;
+    std::vector<uint32_t> &next = next_table();
+    data_.resize(c.bytes);
+    size_t out = 0;
+    /* In one run the data stay as the GPU put them, end to end. */
+    const bool whole = c.bytes <= (size_t)runs_[0].n * 4;
+    if (whole) {
+        std::memcpy(data_.data(), c.data, c.bytes);
+        out = c.bytes;
+        place((uint32_t)(c.bytes / 4));
+    }
+    const uint32_t moved = runs_[0].at << 13;
+    for (uint32_t t : picked_) {
+        const uint32_t header = c.headers[t], n = whole ? 0 : crk::tile_data_bytes(header);
+        next[t] = whole && header >> 24 ? header + moved : header;
+        if (n) {
+            std::memcpy(&data_[out], c.data + (size_t)crk::tile_data_at(header) * 4, n);
+            next[t] = (header & ((1u << 13) - 1)) | (place(n / 4) + crk::kTileDataBias) << 13;
+            out += n;
+        }
+        /* A flat tile is not known to be best so: looked at again at rest. */
+        coarse_next_[t] = c.price > crk::kBestTilePrice;
+        coded_.push_back(t);
+    }
+    placed(out, head);
     return true;
 }
 
