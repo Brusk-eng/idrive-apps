@@ -43,7 +43,8 @@
 //! to, pid, percent of one CPU and resident memory), and how long the sample
 //! took.
 //!
-//! Every SAMPLE_MS it appends the sampler's lines (sampler.rs: the cluster
+//! Every SAMPLE_MS, or ENUM_MS while no phone is connected and nothing
+//! streams, it appends the sampler's lines (sampler.rs: the cluster
 //! stream, the car's Wi-Fi, CarPlay's and Android Auto's connections, the
 //! map, and the threads of the audio and the tools' processes) to
 //! DIR/samples.log, rotated as journal.log is into SAMPLE_FILES files of
@@ -66,7 +67,7 @@ use regex::{Regex, RegexSet};
 
 use crate::evloop::{ExecOpts, Lp};
 use crate::json::{js_number, Json};
-use crate::sampler::{Roots, Sampler};
+use crate::sampler::{Roots, Sampler, ENUM_MS};
 use crate::sys::*;
 
 const FILES: usize = 10;
@@ -966,6 +967,8 @@ pub struct K {
     last_keep: f64,
     sampler: LoadSampler,
     samples: Sampler,
+    /// when the last sample was taken (ms)
+    sampled: f64,
     sample_ring: Ring,
 }
 
@@ -1252,12 +1255,17 @@ fn load_tick(k: &mut K, lp: &mut Lp<K>) {
 }
 
 fn sample_tick(k: &mut K, lp: &mut Lp<K>) {
-    let lines = k.samples.tick(mono_ms(), wall_ms());
+    let (now, ms) = (mono_ms(), k.cfg.sample_ms);
+    if k.samples.quiet() && now < k.sampled + ENUM_MS && !k.samples.stirs() {
+        lp.after(ms, sample_tick);
+        return;
+    }
+    k.sampled = now;
+    let lines = k.samples.tick(now, wall_ms());
     let bytes: Vec<Vec<u8>> = lines.into_iter().map(|l| format!("{}\n", l).into_bytes()).collect();
     if let Err(e) = k.sample_ring.append(&bytes) {
         k.warn(&e);
     }
-    let ms = k.cfg.sample_ms;
     lp.after(ms, sample_tick);
 }
 
@@ -1314,6 +1322,7 @@ pub fn main() -> ! {
         last_keep: f64::NEG_INFINITY,
         sampler: LoadSampler { proc, state: env("WOC_DEPLOY_STATE", "/var/opt/mgu-deploy/state.json"), prev: None },
         samples: Sampler::new(Roots::from_env()),
+        sampled: f64::NEG_INFINITY,
     };
     let mut lp: Lp<K> = Lp::new();
     if let Err(e) = k.ring.trim() {

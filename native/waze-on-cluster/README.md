@@ -823,10 +823,12 @@ sources are left out.
   last 10 minutes not written yet, lines that repeat with other numbers
   kept only 3 times. It keeps 16 files, 2 MiB at most, and removes the
   oldest of a shutdown before the oldest of a failure.
-- The journal keeper samples once a second, in RAM only
+- The journal keeper samples once a second, every 10 s while no phone is
+  connected and nothing streams (a phone that connects without a map can
+  wait that long for its first line), in RAM only
   (`/run/waze-on-cluster-journal/samples.log` and its rotations: 6 files
   of 512 KiB, 3 MiB: the last hour or so), never
-  on the eMMC. Each line has the second's counts: the cluster stream's RTP
+  on the eMMC. Each line has the counts since the last (`dt=` ms): the cluster stream's RTP
   bytes, packets and frames, its largest frame, the oldest packet's wait
   in the render's queue and its lost, unparseable and dropped packets
   (`rtp=bytes/packets/frames max= wait= lost= bad= drop=`) and the

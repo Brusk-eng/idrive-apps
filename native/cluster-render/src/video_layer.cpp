@@ -285,6 +285,53 @@ void VideoLayer::look()
     step_end(Step::Tiles, m);
 }
 
+bool VideoLayer::rests(int64_t now_ms)
+{
+    if (rested_ < 2 || !slot_.pic || p_.always_packed || blocks_shown_ || buffer_stale_ || first_ || refined_rows_ ||
+        !opaque_ || hiding_ || held_n_ || shown_.size() != atlas_bytes_)
+        return false;
+    const StageTimes::Mark m = step_start();
+    if (!shown_pic_)
+        shown_pic_ = gpu_->upload(shown_.data(), p_.w, p_.h);
+    bool rest = shown_pic_ && compared(slot_.pic, shown_pic_);
+    now_.reset();
+    was_.reset();
+    seen_ = slot_.pic;
+    newest_seen_ = true;
+    for (uint32_t bits : past_)
+        rest = rest && !bits;
+    if (rest) {
+        /* The planner's tiles are of the atlas: luma, and both chromas. */
+        const uint32_t T = crk::kTileSize, cols = (p_.w + T - 1) / T, across = crk::tiles_across(p_.w);
+        quiet_tiles_.assign(planner_.tiles(), 0);
+        auto mark = [&](uint32_t x, uint32_t y, uint32_t w, uint32_t h) {
+            for (uint32_t ty = y / T; ty <= (std::min(y + h, atlas_h_) - 1) / T; ty++)
+                for (uint32_t tx = x / T; tx <= (std::min(x + w, p_.w) - 1) / T; tx++)
+                    quiet_tiles_[(size_t)ty * cols + tx] = 1;
+        };
+        bool any = false;
+        for (uint32_t t = 0; t < crk::tiles_across(p_.w) * crk::tiles_down(p_.h); t++) {
+            if (!(any_[t / 32] >> t % 32 & 1))
+                continue;
+            any = true;
+            const uint32_t V = crk::kVideoTile, x = t % across * V, y = t / across * V;
+            mark(x, y, V, V);
+            mark(x / 2, p_.h + y / 2, V / 2, V / 2);
+            mark(p_.w / 2 + x / 2, p_.h + y / 2, V / 2, V / 2);
+        }
+        planner_.saw(quiet_tiles_, now_ms);
+        const int64_t due = planner_.settle_due_ms();
+        rest = due < 0 || now_ms < due;
+        if (rest) {
+            (any ? quiet_ : same_)++;
+            shown_ms_ = front_ms_;   /* the buffer is the picture to within the threshold */
+            front_pending_ = false;
+        }
+    }
+    step_end(Step::Tiles, m);
+    return rest;
+}
+
 void VideoLayer::settle_kept()
 {
     if (!p_.always_packed || !kept_)
@@ -347,6 +394,8 @@ void VideoLayer::repeat(int64_t now_ms)
 
 void VideoLayer::to_source()
 {
+    shown_pic_.reset();
+    rested_ = 0;
     take_slot();
     source_ = true;
     /* The newest frame into front_, as attach() finds it. */
@@ -368,6 +417,8 @@ void VideoLayer::direct()
 
 uint8_t *VideoLayer::taken()
 {
+    shown_pic_.reset();
+    rested_ = 0;
     if (shown_.size() != atlas_bytes_)
         shown_.assign(atlas_bytes_, 0);
     return shown_.data();
@@ -488,6 +539,8 @@ bool VideoLayer::ready(int64_t now_ms) const
 
 bool VideoLayer::attach(Graph *g, int64_t now_ms, std::string *err)
 {
+    shown_pic_.reset();
+    rested_ = 0;
     take_slot();
     g_ = g;
     /* The scene starts from the newest frame: one not yet written, the
@@ -670,6 +723,8 @@ void VideoLayer::drop_objects()
 
 void VideoLayer::detach(bool drop)
 {
+    shown_pic_.reset();
+    rested_ = 0;
     if (drop)
         drop_objects();
     /* A frame the packed quad showed never reached the atlas: the next scene
@@ -838,8 +893,11 @@ Stage VideoLayer::stage_write(int64_t now_ms, bool paced)
 {
     if (!keep_slot_)
         take_slot();
-    if (front_pending_ && !repeated_)
+    if (front_pending_ && !repeated_) {
+        if (paced && !uncovering() && rests(now_ms))
+            return Stage::Idle;
         look();
+    }
     forced_write_ = !paced;
     if (forced_write_) {
         /* Held tiles the newest frame no longer differs from past the
@@ -1157,6 +1215,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         return s;
     }
     if (p.rects.empty() && opaque_ && !refine && !buffer_stale_) {
+        rested_ += fresh;
         planned_hidden(false);
         if (uncover)
             uncovers_++;
@@ -1380,6 +1439,9 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
     }
     if (s.kind == Kind::None)
         return;
+    shown_pic_.reset();
+    if (!s.settle_only)
+        rested_ = 0;
     /* A failed update is retried with the newest frame: packed blocks at the
      * next deadline, an exact write as soon as the budget allows. */
     clock_.sent(now_ms);
