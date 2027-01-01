@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Nothing changes on the car: a build's output is gone from the source.
+
 ## 0.11.13
 
 On iDrive 7, a moving map takes less of the head unit's processor.

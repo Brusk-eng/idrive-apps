@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Nothing changes on the car: a build's output is gone from the source.
+
 ## 0.21.13
 
 On iDrive 7, install the Cluster renderer update too: a moving map takes less
