@@ -755,8 +755,8 @@ patchd moves any it finds in `waze-on-cluster.local.conf` to
 
 If one cannot be used, the log says why once, and the map goes as with 0:
 - `decoder: VPP cannot make ...`: the part is an odd size, outside the
-  frame, or more than 8 times smaller than its rect. That stream's
-  pictures are scaled on the CPU.
+  frame, less than 16x16 of the phone's picture, or more than 8 times
+  smaller than its rect. That stream's pictures are scaled on the CPU.
 - `render: always_packed: the map's WxH not packed, ...`: the size is not
   a multiple of 4, or cluster-render does not take it.
 

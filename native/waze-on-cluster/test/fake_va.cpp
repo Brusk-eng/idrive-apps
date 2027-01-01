@@ -305,6 +305,12 @@ std::string access_unit(const char *sps, bool idr, uint8_t content)
     return (sps ? parameter_sets(sps) : std::string()) + s.slice(idr ? 0x65 : 0x41, content);
 }
 
+int tiled()
+{
+    return (int)std::count_if(surfaces.begin(), surfaces.end(),
+                              [](const std::pair<const VASurfaceID, Picture> &s) { return !s.second.linear; });
+}
+
 void lose_frame() { frame_num = (frame_num + 1) % 16; }
 
 }  // namespace fake_va

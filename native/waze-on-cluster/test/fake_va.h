@@ -34,6 +34,9 @@ int count(const std::string &s);
 /* How many entries of calls start with s. */
 int count_prefix(const std::string &s);
 
+/* Surfaces there are now, those over the CPU's memory left out. */
+int tiled();
+
 extern bool keep_refs;
 extern std::vector<std::string> refs;
 

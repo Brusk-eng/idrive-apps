@@ -321,6 +321,7 @@ static void not_whole()
         expect(r.dec.decoding() && !r.error.empty(), "driver errors: on with the next access unit");
         r.feed(nullptr, false, 3);
         expect(!r.dec.decoding() && r.pictures == Contents({1, 2}), "driver errors: as many in a row give the sequence up");
+        expect(fake_va::tiled() == 0, "driver errors: and every surface it decoded into");
         r.feed(nullptr, false, 4);
         r.sequence(kCarPlay, 2, 5);
         expect(r.dec.decoding() && r.pictures == Contents({1, 2, 5, 6}), "driver errors: the next SPS starts again");
@@ -534,6 +535,18 @@ int main()
             for (int i = 0; i < Decoder::kFailLimit; i++)
                 other.bytes(slice(5, 1, 4, 9));
             expect(!other.dec.decoding() && !other.dec.display_order(), "a sequence given up: decoding order");
+        }
+        {
+            /* The SPS the first B slice waits for is of another size. */
+            Run other("", 0, 640, 352);
+            other.bytes(sets + slice(7, 0, 0, 1));
+            other.bytes(slice(6, 1, 2, 2));
+            other.bytes(parameter_sets("320x176", 2, 0) + slice(7, 0, 0, 3));
+            other.bytes(slice(5, 1, 4, 5));
+            other.bytes(slice(6, 2, 2, 4));
+            expect(other.dec.display_order(), "display order from an SPS of another size");
+            other.dec.flush(other.sink());
+            expect(other.pictures == Contents({1, 2, 3, 4, 5}), "its B frames in order");
         }
         r.dec.flush(r.sink());
         expect(r.pictures.size() == 22 && std::is_sorted(r.pictures.begin(), r.pictures.end()), "display order: the rest at the end");

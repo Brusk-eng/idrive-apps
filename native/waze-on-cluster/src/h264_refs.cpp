@@ -9,6 +9,7 @@ namespace woc {
 void RefFrames::clear()
 {
     refs_.clear();
+    cur_ = Frame();
     prev_ref_frame_num_ = prev_frame_num_ = 0;
     prev_poc_msb_ = prev_poc_lsb_ = prev_offset_ = 0;
 }

@@ -30,8 +30,9 @@
  * stream with B frames needs display order: the first B slice switches the
  * decoder to it at the next SPS, and B frames before that come out of order.
  * In display order a frame waits until as many frames as may come before it
- * (max_num_reorder_frames, else the level's DPB size) have been decoded. The
- * first B slice, and each change of the order, are logged.
+ * (max_num_reorder_frames, else the level's DPB size) have been decoded. A
+ * sequence of another size, or after one given up, starts in decoding order
+ * again. The first B slice, and each change of the order, are logged.
  *
  * Losses. Decoding starts at the first access unit that carries an SPS, with
  * its first IDR, intra or recovery point picture; anything before is
@@ -47,8 +48,9 @@
  * out_w/out_h 0 the output is the size of the sequence.
  *
  * What the driver cannot do for a picture once (scaling or copying it)
- * loses that picture. kGpuFailLimit times in a row, or no memory for its
- * surfaces, is a failure (failure()): the process is to end with it.
+ * loses that picture. kGpuFailLimit times in a row, the video engine not set
+ * up for a sequence, or no memory for surfaces, is a failure (failure()):
+ * the process is to end with it.
  *
  * Not thread-safe: call every method from one thread. Frames are delivered
  * synchronously from feed() and flush().
@@ -71,9 +73,9 @@
  *     out_w x out_h.
  *   - Of that, only the part asked for (set_part, hosted_vpp_scale), at its
  *     size, while the output is not a layout's of another size. A part that
- *     is odd, outside the output, larger than its rect or more than
- *     kMaxPartScale times smaller is logged once and its pictures come
- *     whole. */
+ *     is odd, outside the output, larger than its rect, less than 16x16 of
+ *     the picture or more than kMaxPartScale times smaller is logged once
+ *     and its pictures come whole. */
 #ifndef WOC_DECODER_H
 #define WOC_DECODER_H
 

@@ -229,6 +229,7 @@ struct Decoder::State {
     bool picture = true;             /* this call's frames get a picture */
     bool reorder = false;            /* the stream has B slices: display order from the next SPS */
     bool display_order = false;
+    bool switched = false;           /* to display order by this access unit */
     int failed = 0;                  /* access units in a row that failed to decode */
     int gpu_failed = 0;              /* pictures in a row that could not be made */
     uint32_t given = 0;              /* access units taken; each frame has its own's number */
@@ -324,7 +325,8 @@ struct Decoder::State {
             error = msg;
         return false;
     }
-    /* For good: no memory for surfaces. */
+    /* For good: the engine not set up, no memory for surfaces, or too many
+     * pictures in a row that could not be made. */
     bool broken(const std::string &msg)
     {
         if (failure.empty()) {
@@ -369,7 +371,8 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
         log_info("decoder: B slices in the stream: output in display order from the next SPS");
     reorder = reorder || au.b;
     given++;
-    if (au.sps && reorder && !display_order) {
+    switched = au.sps && reorder && !display_order;
+    if (switched) {
         display_order = true;
         log_info("decoder: output in display order from this sequence");
     }
@@ -467,7 +470,9 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
     }
 }
 
-/* Pictures of s from now on; b: its first access unit has B slices. */
+/* Pictures of s from now on; b: its first access unit has B slices. Another
+ * size is another stream, in decoding order, unless this access unit's SPS is
+ * the one that B slices before it waited for. */
 bool Decoder::State::start(const std::shared_ptr<const Sps> &s, bool b)
 {
     const SpsInfo &i = s->info;
@@ -476,9 +481,9 @@ bool Decoder::State::start(const std::shared_ptr<const Sps> &s, bool b)
         if (running) {
             const bool before = display_order;
             stop();
-            reorder = display_order = b;
-            if (before != b)
-                log_info("decoder: output in %s order from this sequence", b ? "display" : "decoding");
+            reorder = display_order = b || switched;
+            if (before != display_order)
+                log_info("decoder: output in %s order from this sequence", display_order ? "display" : "decoding");
         }
         wait_key = true;
         std::string why;
