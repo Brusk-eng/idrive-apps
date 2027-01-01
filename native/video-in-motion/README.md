@@ -45,8 +45,8 @@ newline-delimited JSON:
 {"ev":"status","state":"active","video":1,"others":0}
 ```
 
-- `set` takes `video`, `others` or both, `0` or `1` (`1`: usable while
-  driving).
+- `set` takes `video`, `others` or both, `0` or `1` (`1`: usable in
+  motion).
 - `status` comes on connect, as the answer to each line, and to every client
   on a change. A choice that could not be saved is not taken; the status
   says what holds.

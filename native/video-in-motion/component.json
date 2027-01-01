@@ -5,7 +5,7 @@
   "title": "Video in motion",
   "description": "Runs in the background for the Video in motion app and is installed with it.",
   "mguHmi": ["ID7"],
-  "requires": { "mgu-deploy": "0.4.0" },
+  "requires": { "mgu-deploy": "0.7.11" },
   "uninstallable": true,
   "build": ["make", "target"],
   "files": [
