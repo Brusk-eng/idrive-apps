@@ -12,11 +12,11 @@
     "description": "Megjeleníti a CarPlay vagy Android Auto térképet a műszerfalon, és ha kéri, a HUD-on is. Támogatott autókon a telepítés és a fejegység újraindítása után magától bekapcsol."
   },
   "video-in-motion": {
-    "title": "Videó mozgás közben",
-    "description": "A háttérben fut a Videó mozgás közben alkalmazáshoz, és azzal együtt települ."
+    "title": "Videó menet közben",
+    "description": "A háttérben fut a Videó menet közben alkalmazáshoz, és azzal együtt települ."
   },
   "robertn_video_in_motion": {
-    "title": "Videó mozgás közben",
-    "description": "Az utasok mozgás közben is nézhetnek videókat. Egy második beállítás a BMW által zárolt egyéb funkciókat is elérhetővé teszi."
+    "title": "Videó menet közben",
+    "description": "Az utasok menet közben is nézhetnek videókat. Egy második beállítás a BMW által zárolt egyéb funkciókat is elérhetővé teszi."
   }
 }
