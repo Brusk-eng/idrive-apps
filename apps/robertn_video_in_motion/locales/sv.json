@@ -7,8 +7,9 @@
   ],
   "words": {
     "Video in motion": "Video under körning",
-    "Video while driving": "Video under körning",
-    "Other locked functions while driving": "Andra låsta funktioner under körning",
+    "Other functions in motion": "Andra funktioner under körning",
+    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Videor, till exempel från USB eller TV, fortsätter för passagerarna under körning.",
+    "For example the keyboard, address entry, full messages and editing the main menu.": "Till exempel tangentbord, adressinmatning, hela meddelanden och redigering av huvudmenyn.",
     "Starting…": "Startar…",
     "Not supported on this head unit": "Stöds inte av den här huvudenheten",
     "Available after a head unit restart": "Tillgängligt efter omstart av huvudenheten"

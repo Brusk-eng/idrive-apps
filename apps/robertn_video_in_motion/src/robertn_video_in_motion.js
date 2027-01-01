@@ -15,10 +15,13 @@ const { t } = i18n;
 
 const STATE_NAME = 'ST_OnlineApps_VideoInMotion';
 const STATUS_NAME = 'vimStatus';
-/* each checkbox: the tool's key and its text */
+const PREVIEW_NAME = 'vimPreview';
+/* each checkbox: the tool's key, its text, and the picture and text beside it while it has the focus */
 const BOXES = {
-    vimVideo: ['video', () => t('Video while driving')],
-    vimOthers: ['others', () => t('Other locked functions while driving')]
+    vimVideo: { key: 'video', text: () => t('Video in motion'), image: 'preview-video.png',
+        about: () => t('Videos, for example from USB or TV, keep playing for passengers while the car moves.') },
+    vimOthers: { key: 'others', text: () => t('Other functions in motion'), image: 'preview-others.png',
+        about: () => t('For example the keyboard, address entry, full messages and editing the main menu.') }
 };
 const PRESS_DEDUPE_MS = 400;
 const LANG_INIT_WAIT_MS = 150;
@@ -33,6 +36,7 @@ class VideoInMotionApp extends OnlineApp {
         this._components = {};
         this._written = {};
         this._lastPress = {};
+        this._focus = 'vimVideo';
         this._visible = false;
         this._sawForeground = false;
         this._shutdownPromise = null;
@@ -78,7 +82,7 @@ class VideoInMotionApp extends OnlineApp {
     _setupRhmi(langReady) {
         const rhmi = this.rhmiApplication;
         this._state = rhmi.getByName(STATE_NAME);
-        Object.keys(BOXES).concat(STATUS_NAME).forEach((name) => {
+        Object.keys(BOXES).concat(STATUS_NAME, PREVIEW_NAME).forEach((name) => {
             this._components[name] = rhmi.getByName(name);
         });
         const byId = {};
@@ -86,6 +90,12 @@ class VideoInMotionApp extends OnlineApp {
             const comp = this._components[name];
             byId[Number(comp.getId())] = name;
             comp.on('action', () => this._press(name));
+            comp.on('focus', (ev) => {
+                if (ev && [true, 1, 'true', '1'].includes(ev.value)) {
+                    this._focus = name;
+                    this._render();
+                }
+            });
         });
         // Presses also arrive as the application's raw 'userEvent'; _press keeps one of the two.
         rhmi.on('userEvent', (ev) => {
@@ -178,7 +188,7 @@ class VideoInMotionApp extends OnlineApp {
         const now = Date.now();
         if (now - (this._lastPress[name] || 0) >= PRESS_DEDUPE_MS) {
             this._lastPress[name] = now;
-            this._control.toggle(BOXES[name][0]);
+            this._control.toggle(BOXES[name].key);
         }
         // The SDK ticks or unticks the box at every press; the tool's status decides what it shows.
         delete this._written[`${name}:eParam_RowSelected`];
@@ -208,13 +218,16 @@ class VideoInMotionApp extends OnlineApp {
         const s = this._control.status;
         const usable = !!s && s.state !== 'unsupported';
         Object.keys(BOXES).forEach((name) => {
-            const [key, text] = BOXES[name];
+            const { key, text } = BOXES[name];
             this._cell(name, 'Text', text(), 'Text');
             if (s) {
                 this._cell(name, 'eParam_RowSelected', s[key] === 1, 'Bool');
             }
             this._write(name, 'Enabled', usable, () => this._components[name].setEnabled(usable));
         });
+        const { image, about } = BOXES[this._focus];
+        this._cell(PREVIEW_NAME, 'Illustration', image, 'ResourceId');
+        this._cell(PREVIEW_NAME, 'Description', about(), 'Text');
         let problem = '';
         if (s && s.state === 'unsupported') {
             problem = t('Not supported on this head unit');

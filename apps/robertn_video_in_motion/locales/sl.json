@@ -7,8 +7,9 @@
   ],
   "words": {
     "Video in motion": "Video med vožnjo",
-    "Video while driving": "Video med vožnjo",
-    "Other locked functions while driving": "Druge zaklenjene funkcije med vožnjo",
+    "Other functions in motion": "Druge funkcije med vožnjo",
+    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Videi, na primer z USB-ja ali TV-ja, sopotnikom tečejo tudi med vožnjo.",
+    "For example the keyboard, address entry, full messages and editing the main menu.": "Na primer tipkovnica, vnos naslova, celotna sporočila in urejanje glavnega menija.",
     "Starting…": "Zagon…",
     "Not supported on this head unit": "Ta enota ni podprta",
     "Available after a head unit restart": "Na voljo po ponovnem zagonu glavne enote"

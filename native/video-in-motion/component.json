@@ -5,7 +5,7 @@
   "title": "Video in motion",
   "description": "Keeps video, and other functions if you choose, unlocked while driving. Installed with the Video in motion app, which controls it.",
   "mguHmi": ["ID7"],
-  "requires": { "mgu-deploy": "0.4.0" },
+  "requires": { "mgu-deploy": "0.7.0" },
   "uninstallable": true,
   "build": ["make", "target"],
   "files": [
@@ -16,5 +16,7 @@
   ],
   "enable": [{ "unit": "video-in-motion.service", "target": "hmi.service" }],
   "recmgr": ["video-in-motion"],
-  "restart": ["video-in-motion.service"]
+  "restart": [],
+  "activate": ["video-in-motion", "activate"],
+  "deactivate": ["video-in-motion", "deactivate"]
 }

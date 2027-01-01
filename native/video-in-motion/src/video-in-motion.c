@@ -9,7 +9,10 @@
  * writes those two flags; the HMI applies them at the next speed, gear or
  * brake signal. Nothing of the HMI's code or files is changed.
  *
- *   video-in-motion [-p <process>] [-s <socket>] [-d <state folder>]
+ *   video-in-motion [-p <process>] [-s <socket>] [-d <state folder>] [activate | deactivate]
+ *
+ * Without a word it runs as the daemon. The deploy tool runs "activate" at
+ * an install and "deactivate" before a removal (README.md, "No restart").
  *
  * Socket: newline-delimited JSON (README.md, "Socket"). */
 #define _GNU_SOURCE
@@ -25,15 +28,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #define SERVICE "CHmiSpeedlockService"
 #define RTTI_NAME "20" SERVICE          /* the Itanium ABI's name of the class */
 #define SERVICE_LIB "libhmispeedlock.so" /* holds the class on older firmware; else the HMI itself does */
 #define APP_GROUP "tm_oap_app"
+#define UNIT "video-in-motion.service"
 #define MAX_MAPS 8192
 #define MAX_CLIENTS 4
 #define MAX_LINE 256
@@ -410,6 +416,85 @@ static int attach(void) {
     return find_object();
 }
 
+/* ---- install and removal ---- */
+/* A connection to the running daemon, with its pid; -1 without one. */
+static int daemon_connection(pid_t *pid) {
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    struct ucred who;
+    struct timeval patience = { 5, 0 };
+    socklen_t n = sizeof who;
+    if (strlen(sock_path) >= sizeof a.sun_path) return -1;
+    strcpy(a.sun_path, sock_path);
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    if (fd >= 0 && connect(fd, (struct sockaddr *)&a, sizeof a) == 0 &&
+        getsockopt(fd, SOL_SOCKET, SO_PEERCRED, &who, &n) == 0 && who.pid > 0) {
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &patience, sizeof patience);
+        *pid = who.pid;
+        return fd;
+    }
+    if (fd >= 0) close(fd);
+    return -1;
+}
+
+static int runs_as_unit(pid_t pid) {
+    char p[64], text[4096];
+    snprintf(p, sizeof p, "/proc/%d/cgroup", pid);
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    ssize_t n = fd >= 0 ? read(fd, text, sizeof text - 1) : -1;
+    if (fd >= 0) close(fd);
+    text[n > 0 ? n : 0] = 0;
+    return strstr(text, "/" UNIT) != NULL;
+}
+
+/* Stops a daemon "activate" started. Returns whether the unit's runs instead. */
+static int stop_own(void) {
+    char buf[256];
+    pid_t pid;
+    int fd = daemon_connection(&pid), unit = 0;
+    if (fd < 0) return 0;
+    unit = runs_as_unit(pid);
+    if (!unit && kill(pid, SIGTERM) == 0)
+        while (recv(fd, buf, sizeof buf, 0) > 0) {}             /* until it has closed */
+    close(fd);
+    return unit;
+}
+
+static int start(char *const *argv) {
+    pid_t child = fork();
+    if (child != 0) {
+        int status = 0;
+        return child > 0 && (!argv || (waitpid(child, &status, 0) == child && status == 0));
+    }
+    if (argv) execvp(argv[0], argv);
+    else if (setsid() > 0 && chdir("/") == 0) {
+        int null = open("/dev/null", O_RDWR);
+        for (int fd = 0; fd < 3; fd++) dup2(null, fd);
+        for (int fd = 3; fd < 1024; fd++) close(fd);
+        execl("/proc/self/exe", "video-in-motion", "-p", process, "-s", sock_path, "-d", state_dir, (char *)NULL);
+    }
+    _exit(127);
+}
+
+/* The version just installed runs from here on: through its unit where that
+ * runs already, else on its own until the next start of the head unit,
+ * which starts the unit. Fails when it does not answer. */
+static int activate(void) {
+    char *const restart[] = { "systemctl", "restart", UNIT, NULL };
+    char buf[256];
+    pid_t pid;
+    if (!start(stop_own() ? restart : NULL)) return 1;
+    for (int i = 0; i < 50; i++) {
+        int fd = daemon_connection(&pid);
+        if (fd >= 0) {
+            int ok = recv(fd, buf, sizeof buf, 0) > 0;
+            close(fd);
+            return !ok;
+        }
+        usleep(100000);
+    }
+    return 1;
+}
+
 static void on_stop(int sig) {
     (void)sig;
     stopping = 1;
@@ -423,6 +508,13 @@ int main(int argc, char **argv) {
         else if (opt == 'd') state_dir = optarg;
         else return 2;
     }
+    if (optind < argc) {
+        if (!strcmp(argv[optind], "activate")) return activate();
+        if (!strcmp(argv[optind], "deactivate")) { stop_own(); return 0; }
+        return 2;
+    }
+    /* A crash leaves no core dump for the head unit's crash handler, which would restart it. */
+    setrlimit(RLIMIT_CORE, &(struct rlimit){ 1, 1 });
     /* stop signals arrive only inside ppoll */
     sigset_t block, wait;
     struct sigaction sa = { .sa_handler = on_stop };

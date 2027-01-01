@@ -7,8 +7,9 @@
   ],
   "words": {
     "Video in motion": "走行中のビデオ",
-    "Video while driving": "走行中のビデオ",
-    "Other locked functions while driving": "走行中のその他のロック機能",
+    "Other functions in motion": "走行中のその他の機能",
+    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "USBやテレビなどのビデオが、走行中も同乗者のために再生され続けます。",
+    "For example the keyboard, address entry, full messages and editing the main menu.": "例：キーボード、住所入力、メッセージの全文表示、メインメニューの編集。",
     "Starting…": "起動中…",
     "Not supported on this head unit": "このヘッドユニットは非対応",
     "Available after a head unit restart": "ヘッドユニットの再起動後に利用可能"

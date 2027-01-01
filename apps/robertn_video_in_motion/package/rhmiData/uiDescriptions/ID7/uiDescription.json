@@ -4,7 +4,12 @@
     "1": {
       "type": "state",
       "name": "ST_OnlineApps_VideoInMotion",
-      "properties": {},
+      "properties": {
+        "Preview": {
+          "value": 70,
+          "type": "UInt"
+        }
+      },
       "components": {
         "10": {
           "type": "title",
@@ -24,6 +29,10 @@
             }
           ]
         },
+        "70": {
+          "type": "preview",
+          "name": "vimPreview"
+        },
         "20": {
           "type": "checkBox",
           "name": "vimVideo",
@@ -40,7 +49,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Video while driving",
+                "value": "Video in motion",
                 "type": "Text"
               },
               "eParam_RowSelected": {
@@ -66,7 +75,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Other locked functions while driving",
+                "value": "Other functions in motion",
                 "type": "Text"
               },
               "eParam_RowSelected": {

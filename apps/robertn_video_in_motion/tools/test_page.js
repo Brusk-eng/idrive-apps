@@ -109,7 +109,8 @@ async function until(what, f) {
         await new Promise((r) => setTimeout(r, 10));
     }
 }
-const { vimVideo: video, vimOthers: others, vimStatus: status } = byName;
+const { vimVideo: video, vimOthers: others, vimStatus: status, vimPreview: preview } = byName;
+const settled = () => new Promise((r) => setTimeout(r, 50));
 const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSelected];
 
 (async () => {
@@ -126,14 +127,21 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     await until('the status line goes', () => !status.visible);
     assert.deepStrictEqual(ticks(), [true, false]);
     assert.deepStrictEqual([video.enabled, others.enabled], [true, true]);
-    assert.deepStrictEqual([video.cells.Text, others.cells.Text], ['Video while driving', 'Other locked functions while driving']);
+    assert.deepStrictEqual([video.cells.Text, others.cells.Text], ['Video in motion', 'Other functions in motion']);
+
+    // the picture and text beside the list follow the focus
+    const beside = () => [preview.cells.Illustration, preview.cells.Description.slice(0, 6)];
+    assert.deepStrictEqual(beside(), ['preview-video.png', 'Videos']);
+    others.emit('focus', { row: 0, value: true });
+    video.emit('focus', { row: 0, value: false });
+    await settled();
+    assert.deepStrictEqual(beside(), ['preview-others.png', 'For ex']);
 
     // one press, delivered as the raw event and as the component's action
     const press = (box) => {
         rhmi.emit('userEvent', { eventType: 'ACTION', sourceId: box.getId() });
         box.emit('action', {});
     };
-    const settled = () => new Promise((r) => setTimeout(r, 50));
     press(others);
     await until('the other locks are ticked', () => ticks()[1] === true);
     await settled();

@@ -7,8 +7,9 @@
   ],
   "words": {
     "Video in motion": "Видео в движении",
-    "Video while driving": "Видео во время движения",
-    "Other locked functions while driving": "Другие заблокированные функции во время движения",
+    "Other functions in motion": "Другие функции в движении",
+    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Видео, например с USB или ТВ, продолжает идти для пассажиров и в движении.",
+    "For example the keyboard, address entry, full messages and editing the main menu.": "Например: клавиатура, ввод адреса, полный текст сообщений и настройка главного меню.",
     "Starting…": "Запуск…",
     "Not supported on this head unit": "Не поддерживается этим устройством",
     "Available after a head unit restart": "Доступно после перезапуска головного устройства"
