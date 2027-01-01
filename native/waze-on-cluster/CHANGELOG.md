@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+No changes on the head unit: a stopped build ends.
+
 ## 0.21.14
 
 On iDrive 7, a moving map takes much less of the head unit's processor: its

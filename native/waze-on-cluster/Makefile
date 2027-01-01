@@ -202,9 +202,11 @@ run-linux: $(LINUX_TESTS)
 run-kit:
 	$(MAKE) $(KIT_MAKE) woc-kit-runs
 
+# Without --init, make is the container's first process, ignores the signal it ends itself with, and a stopped build
+# runs on forever.
 test-x86:
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" -w /w $(IMAGE) \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" -w /w $(IMAGE) \
 		make -s BUILD=$(BUILD)/x86 CR=/cr CXX=g++ JOBS=$(JOBS) test-x86-in-docker
 
 UNIT_CV_PRELOAD = /usr/local/lib/libunit_cv_monotonic.so
@@ -228,7 +230,7 @@ LSW_SRC = test/layout_sw_test.cpp test/msdk_sw.cpp test/fake_va_pictures.cpp $(C
 test-msdk-sw:
 	@test -n "$(MFXSW)" || { echo "set MFXSW (a folder with the unit's libmfxsw64.so and libva.so.1)"; exit 2; }
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" \
 		-v "$(realpath $(MFXSW)/libmfxsw64.so):/mfxsw/libmfxsw64.so:ro" -v "$(realpath $(MFXSW)/libva.so.1):/mfxsw/libva.so.1:ro" \
 		-w /w $(IMAGE) sh -c 'make -s BUILD=$(BUILD)/x86 CR=/cr CXX=g++ $(BUILD)/x86/host/layout_sw_test && \
 		LD_LIBRARY_PATH=/mfxsw $(BUILD)/x86/host/layout_sw_test test/data/layout_1920x720.h264'
@@ -301,7 +303,7 @@ $(BUILD)/host/turn_card_preview: tools/turn_card_preview.cpp $(CARD_SRC) src/tur
 # ---- target binary (in Docker) --------------------------------------------
 target: daemons-target
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" -w /w $(IMAGE) \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" -w /w $(IMAGE) \
 		make -s -j$(JOBS) BUILD=$(BUILD) CR=/cr target-in-docker
 
 target-in-docker: $(T)/waze-on-cluster $(T)/woc-aa-relays $(T)/libwocpatch.so
@@ -312,7 +314,7 @@ target-in-docker: $(T)/waze-on-cluster $(T)/woc-aa-relays $(T)/libwocpatch.so
 RUST_IMAGE := woc-daemon-build:$(shell cksum < daemon/docker/Dockerfile | cut -d' ' -f1)
 daemons-target:
 	docker image inspect $(RUST_IMAGE) >/dev/null 2>&1 || docker build --progress=plain --platform linux/amd64 -t $(RUST_IMAGE) daemon/docker
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -w /w/daemon -e CARGO_HOME=/w/$(BUILD)/cargo/home \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -w /w/daemon -e CARGO_HOME=/w/$(BUILD)/cargo/home \
 		-e CARGO_TARGET_DIR=/w/$(BUILD)/cargo/target $(RUST_IMAGE) sh -c 'set -e; \
 		cargo build --release --locked --target x86_64-unknown-linux-musl; \
 		for b in woc-recovery woc-journal; do f=/w/$(BUILD)/cargo/target/x86_64-unknown-linux-musl/release/$$b; \
@@ -338,7 +340,7 @@ $(T)/libwocpatch.so: preload/wocpatch.c
 # The library against a test program, in the unit's toolchain image.
 test-preload:
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" -w /w $(IMAGE) \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" -w /w $(IMAGE) \
 		make -s -j$(JOBS) BUILD=$(BUILD)/x86 CR=/cr test-preload-in-docker
 
 PRELOAD_FIXTURES = target libthread.so libthreadfail.so libfstatfail.so ifstream libcinemo.so guide libkfcinemo.so bare/libkfcinemo.so libkfloop.so \
