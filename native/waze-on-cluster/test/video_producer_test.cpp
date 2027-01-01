@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Robert Nisipeanu
-/* The producer's picture pace (picture_fps, picture_pace.h) against the fake
- * MSDK (fake_msdk.h), fed over its UDP source and its FIFO, as the phone's
+/* The producer's picture pace (picture_fps, picture_pace.h) over a fake
+ * video driver (fake_va.h), fed over its UDP source and its FIFO, as the phone's
  * stream reaches it.
  *
  * Over UDP (the decode thread): a frame the pace skips while a newer one
@@ -35,7 +35,7 @@
 #include <thread>
 #include <vector>
 
-#include "fake_msdk.h"
+#include "fake_va.h"
 #include "video_producer.h"
 #include "check.h"
 
@@ -47,7 +47,7 @@ int ias_avbbridge_register_H264_cb(void *, void (*)(void *, const void *, void *
 void ias_avbbridge_destroy_receiver(void *) { ++leaves; }
 }
 
-using fake_msdk::access_unit;
+using fake_va::access_unit;
 using woc::VideoConfig;
 using woc::VideoProducer;
 
@@ -65,7 +65,6 @@ static VideoConfig config(unsigned picture_fps)
     VideoConfig c;
     c.drm_device = "/dev/null";
     c.tex_level_bits = 0;
-    c.gpu_copy = false;
     c.picture_fps = picture_fps;
     return c;
 }
@@ -452,9 +451,8 @@ static void two_projections()
  * as they are wanted and not blank. */
 static void in_gpu_memory()
 {
-    fake_msdk::patterned = true;
+    fake_va::patterned = true;
     VideoConfig c = config(0);
-    c.gpu_pictures = true;
     c.udp_port = free_udp_port();
     VideoProducer p(c);
     Rtp rtp(c.udp_port);
@@ -587,15 +585,14 @@ static void in_gpu_memory()
     ok("GPU memory: every picture held, then free: the newest frame comes",
        ran_out && last && p.failure().empty() &&
            pread(last->set->fds[last->index], &px, 1, last->set->uv_at) == 1 && px == 69);
-    fake_msdk::patterned = false;
+    fake_va::patterned = false;
 }
 
 /* A driver that gives no look at its pictures: a failure. */
 static void no_look()
 {
-    fake_msdk::patterned = fake_msdk::blind = true;
+    fake_va::patterned = fake_va::blind = true;
     VideoConfig c = config(0);
-    c.gpu_pictures = true;
     c.udp_port = free_udp_port();
     VideoProducer p(c);
     Rtp rtp(c.udp_port);
@@ -612,7 +609,7 @@ static void no_look()
             p.take_picture();
     }
     ok("GPU memory: no look at a picture is a failure", !p.failure().empty());
-    fake_msdk::patterned = fake_msdk::blind = false;
+    fake_va::patterned = fake_va::blind = false;
 }
 
 int main(int argc, char **argv)
