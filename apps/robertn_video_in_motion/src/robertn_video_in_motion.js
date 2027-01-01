@@ -29,7 +29,7 @@ const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
 /* BMW's power manager, and its normal restart as an application asks for it. */
 const LIFECYCLE = ['org.genivi.nodestatemanager.LifecycleControl', 'NSMLifecycleControl'];
-const RESTART = ['NsmRestartReason_Application', 1];
+const RESTART = { RestartReason: 'NsmRestartReason_Application', RestartType: 1 };
 const RESTART_WAIT_MS = 60000;
 const FOREGROUND_REASONS = ['ENTRY_POINT', 'LUM', 'BOOKMARK', 'START_WIDGET', 'TRIGGER_HMI', 'SPEECH_COMMAND'];
 
@@ -218,7 +218,7 @@ class VideoInMotionApp extends OnlineApp {
             .then(() => someipBuilders.buildTypedProxy(LIFECYCLE[0], LIFECYCLE[1]))
             .then((p) => { proxy = p; return proxy.init(); })
             .then(() => proxy.waitUntilAvailable())
-            .then(() => proxy.RequestNodeRestart(...RESTART))
+            .then(() => proxy.RequestNodeRestart(RESTART))
             .then((answer) => {
                 logger.info(`restart asked for: ${JSON.stringify(answer)}`);
                 setTimeout(stayed, RESTART_WAIT_MS);
@@ -265,7 +265,7 @@ class VideoInMotionApp extends OnlineApp {
             this._write(name, 'Enabled', usable, () => this._components[name].setEnabled(usable));
             this._show(name, !pending);
         });
-        const { image, about } = BOXES[this._focus];
+        const { image, about } = BOXES[pending ? 'vimVideo' : this._focus];
         this._cell(PREVIEW_NAME, 'Illustration', image, 'ResourceId');
         this._cell(PREVIEW_NAME, 'Description', about(), 'Text');
         let problem = '';

@@ -99,7 +99,7 @@ let language;
 const restarts = [];
 const builders = { buildTypedProxy: (name) => Promise.resolve(/nodestatemanager/.test(name) ? {
     init: () => Promise.resolve(), waitUntilAvailable: () => Promise.resolve(),
-    RequestNodeRestart: (...a) => { restarts.push(a); return Promise.resolve('NsmErrorStatus_Ok'); } } : { init: () => Promise.resolve(), waitUntilAvailable: () => Promise.resolve(),
+    RequestNodeRestart: (a) => { restarts.push(a); return Promise.resolve('NsmErrorStatus_Ok'); } } : { init: () => Promise.resolve(), waitUntilAvailable: () => Promise.resolve(),
     currentDisplayLanguage: { subscribe: (f) => { language = f; return Promise.resolve(); }, getValue: () => Promise.resolve('ENGLISCH__UK') } }) };
 const log = { info() {}, warn() {}, error(m) { throw new Error(m); } };
 const SDK = { 'oap-sdk/src/core/OnlineApp.js': OnlineApp, 'oap-sdk/src/logging/logging': { getSDKLogger: () => log }, 'oap-sdk/src/someip/someipBuilders': builders };
@@ -128,7 +128,7 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     restart.emit('action', {});
     await until('restarting', () => status.cells.Text === 'Restarting');
     await settled();
-    assert.deepStrictEqual(restarts, [['NsmRestartReason_Application', 1]]);
+    assert.deepStrictEqual(restarts, [{ RestartReason: 'NsmRestartReason_Application', RestartType: 1 }]);
     assert.strictEqual(restart.visible, false);
 
     await tool.start();
