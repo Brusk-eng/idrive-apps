@@ -45,7 +45,6 @@ JOBS    ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 CR      ?= ../cluster-render
 KIT      = $(CR)/kit
 # the unit's toolchain ABI: the shared renderer's build image, by the same tag
-# --init: make as a container's first process ignores the signal it ends itself with, and a stopped build runs on forever.
 IMAGE   := cluster-render-build:$(shell cksum < $(CR)/docker/Dockerfile | cut -d' ' -f1)
 DOCKER_IMAGE = docker image inspect $(IMAGE) >/dev/null 2>&1 || \
 	docker build --progress=plain --platform linux/amd64 -t $(IMAGE) $(CR)/docker
@@ -203,6 +202,8 @@ run-linux: $(LINUX_TESTS)
 run-kit:
 	$(MAKE) $(KIT_MAKE) woc-kit-runs
 
+# Without --init, make is the container's first process, ignores the signal it ends itself with, and a stopped build
+# runs on forever.
 test-x86:
 	$(DOCKER_IMAGE)
 	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -v "$(abspath $(CR)):/cr" -w /w $(IMAGE) \

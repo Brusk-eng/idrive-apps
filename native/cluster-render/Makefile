@@ -45,7 +45,6 @@ JOBS    ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 
 # The unit's toolchain ABI (docker/Dockerfile), tagged with the Dockerfile's
 # checksum: built when no image has that tag.
-# --init: make as a container's first process ignores the signal it ends itself with, and a stopped build runs on forever.
 IMAGE   := cluster-render-build:$(shell cksum < docker/Dockerfile | cut -d' ' -f1)
 DOCKER_IMAGE = docker image inspect $(IMAGE) >/dev/null 2>&1 || docker build --progress=plain --platform linux/amd64 -t $(IMAGE) docker
 
@@ -154,6 +153,8 @@ test-kit: $(KIT_TESTS)
 
 UNIT_CV_PRELOAD = /usr/local/lib/libunit_cv_monotonic.so
 
+# Without --init, make is the container's first process, ignores the signal it ends itself with, and a stopped build
+# runs on forever.
 test-x86:
 	$(DOCKER_IMAGE)
 	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
