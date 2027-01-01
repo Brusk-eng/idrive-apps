@@ -128,6 +128,9 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     restart.emit('action', {});
     await until('restarting', () => status.cells.Text === 'Restarting');
     await settled();
+    assert.strictEqual(restarts.length, 0); // the page shows it before the display stops redrawing
+    await until('the restart is asked for', () => restarts.length);
+    await settled();
     assert.deepStrictEqual(restarts, [{ RestartReason: 'NsmRestartReason_Application', RestartType: 1 }]);
     assert.strictEqual(restart.visible, false);
 

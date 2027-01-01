@@ -30,6 +30,8 @@ const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID']
 /* BMW's power manager, and its normal restart as an application asks for it. */
 const LIFECYCLE = ['org.genivi.nodestatemanager.LifecycleControl', 'NSMLifecycleControl'];
 const RESTART = { RestartReason: 'NsmRestartReason_Application', RestartType: 1 };
+/* The display stops redrawing once the restart is announced: time to show "Restarting" first. */
+const RESTART_SHOW_MS = 500;
 const RESTART_WAIT_MS = 60000;
 const FOREGROUND_REASONS = ['ENTRY_POINT', 'LUM', 'BOOKMARK', 'START_WIDGET', 'TRIGGER_HMI', 'SPEECH_COMMAND'];
 
@@ -214,7 +216,7 @@ class VideoInMotionApp extends OnlineApp {
             this._render();
         };
         let proxy;
-        Promise.resolve()
+        new Promise((resolve) => setTimeout(resolve, RESTART_SHOW_MS))
             .then(() => someipBuilders.buildTypedProxy(LIFECYCLE[0], LIFECYCLE[1]))
             .then((p) => { proxy = p; return proxy.init(); })
             .then(() => proxy.waitUntilAvailable())
