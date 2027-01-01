@@ -16,9 +16,11 @@
 #ifndef CRS_TILE_UPLOAD_H
 #define CRS_TILE_UPLOAD_H
 
+#include <algorithm>
 #include <vector>
 
 #include "dirty_tiles.h"
+#include "gpu_tiles.h"
 #include "graph.h"
 #include "video_tiles.h"
 
@@ -40,6 +42,8 @@ public:
      * are marked. */
     size_t mark(const std::vector<crk::PixelRect> &rects, const uint8_t *was, const uint8_t *now, unsigned level_bits,
               uint32_t threshold);
+    /* The same over the whole picture, with what TileGpu::compare() found. */
+    size_t mark(const std::vector<uint32_t> &any, const std::vector<uint32_t> &past);
     /* Marks those the last mark() found to differ, but by no more. */
     void mark_near();
     void mark_all();
@@ -53,6 +57,13 @@ public:
      * coded coarser before, in at most limit bytes; false when there is
      * nothing to write. */
     bool plan(const uint8_t *atlas, size_t limit);
+    /* The marked tiles coded from the picture on the GPU; false when it could
+     * not, and nothing is planned. Some tile must be marked. */
+    bool plan(TileGpu *gpu, const GpuPicture &picture, size_t limit);
+    bool any_marked() const;
+    size_t marked() const { return (size_t)std::count(changed_.begin(), changed_.end(), 1); }
+    /* Those mark_near() would mark besides. */
+    size_t near_marked() const;
     size_t bytes() const { return bytes_; }
     /* The tiles the plan codes. */
     const std::vector<uint32_t> &coded() const { return coded_; }
@@ -85,6 +96,15 @@ private:
     /* Free texels for need of them, from cursor_ on when they are free there;
      * returns the data bytes that surely fit. */
     size_t free_runs(uint32_t need);
+    /* The tiles a plan codes (picked_): the marked ones, or all, and kept
+     * ones in its way; stale_ then has the headers to write. Returns the most
+     * bytes their data may take. */
+    size_t pick(size_t limit, bool any);
+    /* The next bank's headers, from the shown ones'. */
+    std::vector<uint32_t> &next_table();
+    /* Texels for a tile's data of n, in the plan's runs one after another. */
+    uint32_t place(uint32_t n);
+    void placed(size_t data, size_t head);
 
     uint32_t w_, h_, across_, down_, pool_;   /* pool_: its first texel, past the headers */
     crk::TileCoder coder_;
@@ -98,6 +118,10 @@ private:
     std::vector<uint8_t> used_;        /* texels the bank shown points at */
     uint32_t cursor_ = 0, next_cursor_ = 0;   /* past the last write's data, in the pool; past the plan's */
     std::vector<Run> runs_;            /* the plan's data, one after another in data_ */
+    size_t run_ = 0;                   /* the one place() fills, and how far */
+    uint32_t run_used_ = 0;
+    std::vector<uint32_t> picked_, marks_;
+    float gpu_price_ = 0;              /* the last picture's on the GPU; 0: none like the next */
     std::vector<uint8_t> data_, scratch_;
     std::vector<crk::PixelRect> headers_, copied_;
     std::vector<uint32_t> coded_;
