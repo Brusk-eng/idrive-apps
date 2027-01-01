@@ -7,7 +7,9 @@
 #include <string.h>
 #include <unistd.h>
 
-/* libva 0.39's, from va/va.h; the unit has libva.so.1 (1.9900.0). */
+/* libva 0.39's, from va/va.h; the unit has libva.so.1 (1.9900.0). The driver
+ * copies whole structures out, so their sizes are its own (checked in the
+ * unit's iHD_drv_video.so: 96 bytes of an image, 24 of a buffer's handle). */
 extern "C" {
 typedef void *VADisplay;
 typedef int VAStatus;
@@ -23,12 +25,15 @@ struct VAImage {
     uint32_t data_size, num_planes, pitches[3], offsets[3];
     int32_t num_palette_entries, entry_bytes;
     int8_t component_order[4];
+    uint32_t extra_pitch, extra_offset;   /* of a fourth plane */
 };
+static_assert(sizeof(VAImage) == 96, "VAImage as the unit's driver fills it");
 struct VABufferInfo {
     uintptr_t handle;
     uint32_t type, mem_type;
     size_t mem_size;
 };
+static_assert(sizeof(VABufferInfo) == 24, "VABufferInfo as the unit's driver fills it");
 VAStatus vaDestroySurfaces(VADisplay, VASurfaceID *, int);
 VAStatus vaDeriveImage(VADisplay, VASurfaceID, VAImage *);
 VAStatus vaDestroyImage(VADisplay, VAImageID);

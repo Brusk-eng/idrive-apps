@@ -51,7 +51,13 @@ a video pipeline:
    other sink patches can point at.
 3. **Decode.** One decode thread depacketises RTP to H.264 Annex B
    (`src/rtp_h264.*`) and decodes it with the unit's Intel Media SDK / VAAPI
-   on `/dev/dri/renderD128`, through any lost packets.
+   on `/dev/dri/renderD128`, through any lost packets. On iDrive 7 the
+   pictures of a shown map then stay in the GPU's memory
+   (`src/va_pictures.*`): the cluster renderer gets a reference to each
+   (cluster-render's `PROTOCOL.md` "Pictures") and no CPU copies, compares or
+   packs them. They go through the CPU while anything here needs their
+   pixels: the HUD map is on, a tool or app reads "The map's pictures", the
+   stream shows nothing yet, or the renderer or the driver does not take part.
 4. **Draw.** Each frame goes to the shared cluster renderer,
    [cluster-render](../cluster-render), as a video layer (`src/map_feed.*`)
    on its `map` target, and on `hud` when the map is shown there.

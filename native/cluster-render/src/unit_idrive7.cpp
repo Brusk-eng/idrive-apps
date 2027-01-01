@@ -52,6 +52,10 @@ void renderer_events(RamsesConsole *console, SlotManager *slots)
 
 int start(const cld::Config &cfg, char **)
 {
+    /* Mesa keeps the compiled GPU code (gpu_tiles.h) there, some hundred KB;
+     * it checks it against the driver's own build. Set before any thread. */
+    setenv("MESA_GLSL_CACHE_DIR", "/var/opt/cluster-render/state/shaders", 0);
+    setenv("MESA_GLSL_CACHE_MAX_SIZE", "4M", 0);
     /* The log writer started by service_config must inherit the signal mask. */
     sigset_t sigs;
     sigemptyset(&sigs);
