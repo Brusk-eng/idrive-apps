@@ -99,10 +99,11 @@ all: test
 OCC_PART_IDS = 0 1 2 3 4 5 6 7
 IDLE_PARTS = alone clients session
 TILE_PARTS = store motion pictures slots compositor
-GPU_PARTS = coder padded store layer
+GPU_PARTS = coder padded
+GPU_LAYER_PARTS = motion pan held again leftovers forth failures sparse levels
 KIT_RUNS = $(patsubst $(H)/%_test,run-%,$(KIT_TESTS))
 CPP_RUNS = $(patsubst $(H)/%_test,run-%,$(filter-out $(H)/occlusion_test $(H)/idle_memory_test $(H)/tile_video_test $(H)/text_gl_check $(H)/tile_gl_check $(H)/gpu_tiles_check,$(CPP_TESTS))) \
-	$(addprefix run-occlusion.,$(OCC_PART_IDS)) $(addprefix run-idle_memory.,$(IDLE_PARTS)) $(addprefix run-tile_video.,$(TILE_PARTS)) run-text_gl_check run-tile_gl_check $(addprefix run-gpu_tiles.,$(GPU_PARTS))
+	$(addprefix run-occlusion.,$(OCC_PART_IDS)) $(addprefix run-idle_memory.,$(IDLE_PARTS)) $(addprefix run-tile_video.,$(TILE_PARTS)) run-text_gl_check run-tile_gl_check $(addprefix run-gpu_tiles.,$(GPU_PARTS)) $(addprefix run-tile_video.gpu-,$(GPU_LAYER_PARTS)) run-service_pictures
 RUN_JOBS ?= $(JOBS)
 
 test:
@@ -123,6 +124,9 @@ run-idle_memory.%: $(H)/idle_memory_test
 
 run-tile_video.%: $(H)/tile_video_test
 	$(H)/tile_video_test $*
+
+run-service_pictures: $(H)/service_test
+	$(H)/service_test pictures
 
 run-head_unit: $(H)/head_unit_test
 	$(H)/head_unit_test test/head_unit_cases.jsonl

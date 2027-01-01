@@ -204,6 +204,7 @@ void VideoLayer::offer(const uint8_t *atlas, int64_t now_ms)
 {
     offered(now_ms);
     slot_.reset();
+    seen_.reset();   /* not the last one any more */
     const StageTimes::Mark m = step_start();
     front_.resize(atlas_bytes_);
     crk::round_levels(front_.data(), atlas, atlas_bytes_, tiles_ ? 0 : p_.level_bits);
@@ -214,11 +215,12 @@ void VideoLayer::offer(std::shared_ptr<const uint8_t> slot, int64_t now_ms, bool
 {
     offered(now_ms);
     slot_.reset();
+    seen_.reset();
     slot_.px = std::move(slot);
     keep_slot_ = keep && tiles_;   /* blocks are packed from rounded levels */
 }
 
-void VideoLayer::offer(std::shared_ptr<const GpuPicture> picture, TileGpu *gpu, int64_t now_ms)
+void VideoLayer::offer(std::shared_ptr<const GpuPicture> picture, const std::shared_ptr<TileGpu> &gpu, int64_t now_ms)
 {
     offered(now_ms);
     slot_.reset();
@@ -1270,7 +1272,7 @@ Stage VideoLayer::stage_tiles(int64_t now_ms, bool fresh)
     const StageTimes::Mark pack_mark = step_start();
     /* A forced write goes whatever the budget holds: as half of the most. */
     const size_t limit = forced_write_ ? crk::tile_data_max(p_.w, p_.h) / 2 : tile_limit();
-    const bool any = (slot_.pic && tiles_->any_marked() && tiles_->plan(gpu_, *slot_.pic, limit)) ||
+    const bool any = (slot_.pic && tiles_->any_marked() && tiles_->plan(gpu_.get(), *slot_.pic, limit)) ||
                      tiles_->plan(front(), limit);
     step_end(Step::Pack, pack_mark);
     /* The tiles are this picture already. They are shown when the atlas, but

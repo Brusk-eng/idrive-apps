@@ -608,6 +608,8 @@ void Server::drop_client(size_t i)
         log_info("client %llu (%s) gone, %zu layers and %zu assets removed", (unsigned long long)c.id,
                  c.app.empty() ? "?" : c.app.c_str(), c.refs.size(), c.assets.size());
     comp_->remove_owner(c.id);
+    while (!c.pictures.empty())
+        drop_pictures(c, c.pictures.begin()->first);
     for (int fd : c.fds)
         close(fd);
     close(c.fd);
@@ -909,6 +911,7 @@ bool Server::turn_ready(int64_t *last_mapping) const
 
 void Server::tick(int64_t now_ms)
 {
+    follow_pictures();
     if (!guard_.on())
         return;
     slept(now_ms);
@@ -955,7 +958,7 @@ void Server::tick(int64_t now_ms)
 
 int64_t Server::wake_in_ms(int64_t) const
 {
-    return staggering_ ? 250 : -1;
+    return pictures_wait_ ? 50 : staggering_ ? 250 : -1;
 }
 
 void Server::read_client(Client &c, int64_t now_ms)
@@ -965,7 +968,7 @@ void Server::read_client(Client &c, int64_t now_ms)
     size_t budget = 4 << 20;
     for (;;) {
         ssize_t r = c.in.fill(c.fd, &c.fds);
-        while (c.fds.size() > (c.parked ? 0 : cr::kShmMaxSlots)) {   /* more than an op takes at once: not kept */
+        while (c.fds.size() > (c.parked ? 0 : cr::kMaxDescriptors)) {   /* more than an op takes at once: not kept */
             close(c.fds.front());
             c.fds.pop_front();
         }
@@ -995,6 +998,8 @@ void Server::read_client(Client &c, int64_t now_ms)
                 on_mesh(c, body, body_len, now_ms);
             else if (type == cr::kSlot)
                 on_slot(c, body, body_len, now_ms);
+            else if (type == cr::kPicture)
+                on_picture(c, body, body_len, now_ms);
             if (c.closing)
                 break;
         }
@@ -1338,6 +1343,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
 #ifdef __linux__
                                  {"shm_frames", "1"},
                                  {"bin_slot", "1"},
+                                 {"pictures", comp_->tiled() && !(gpu_ && gpu_->failed()) ? "1" : "0"},
 #endif
                              }));
         c.target_sent.clear();
@@ -1413,6 +1419,10 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         op_slot(c, ref, l, j, now_ms);
         return;
     }
+    if (op == "pictures") {
+        op_pictures(c, ref, l, j);
+        return;
+    }
     auto va = c.assets.find(ref);
     if ((op == "animate" || op == "stop") && va != c.assets.end() && comp_->value(c.id, va->second)) {
         double anim_d = 0;
@@ -1467,6 +1477,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         c.layer_sent.erase(ref);
         c.frame_error.erase(ref);
         c.shm.erase(ref);
+        drop_pictures(c, ref);
         return;
     }
     op_on_layer(c, op, ref, l, j);
@@ -1593,6 +1604,155 @@ void Server::on_slot(Client &c, const char *body, size_t n, int64_t now_ms)
     auto it = c.refs.find(ref);
     Layer *l = it == c.refs.end() ? nullptr : comp_->layer(c.id, it->second);
     handle_slot(c, ref, l, k, now_ms);
+}
+
+void Server::op_pictures(Client &c, uint32_t ref, Layer *l, const cr::Json &j)
+{
+    const unsigned n = (unsigned)std::strtoul(str(j, "count").c_str(), nullptr, 10);
+    std::vector<int> fds(c.fds.begin(), c.fds.end());
+    c.fds.clear();
+    const bool video = l && l->layer_kind() == LayerKind::Video;
+    Client::Pictures p;
+    std::string why;
+    struct stat st;
+    if (!video)
+        why = l ? "only a video layer takes pictures" : "no such layer";
+    else if (!static_cast<VideoLayer *>(l)->takes_pictures())
+        why = "the layer's frames are not drawn as tiles";
+    else if (n < 1 || n > cr::kMaxPictures)
+        why = "count must be from 1 to " + std::to_string(cr::kMaxPictures);
+    else if (fds.size() != n + 1)
+        why = "not a descriptor for each picture and one before them";
+    else if (fstat(fds[0], &st) != 0 || !S_ISREG(st.st_mode) || (size_t)st.st_size != cr::kShmHeader)
+        why = "the first descriptor is not " + std::to_string(cr::kShmHeader) + " bytes";
+#ifdef __linux__
+    else if (!seals_shrink(fds[0]))
+        why = "the first descriptor is not sealed against shrinking";
+#endif
+    if (why.empty()) {
+        const VideoParams &v = static_cast<VideoLayer *>(l)->video();
+        auto number = [&](const char *k) { return (uint32_t)std::strtoul(str(j, k).c_str(), nullptr, 10); };
+        p.at.w = v.w;
+        p.at.h = v.h;
+        p.at.pitch = number("pitch");
+        p.at.y_at = number("y_at");
+        p.at.uv_at = number("uv_at");
+        void *m = mmap(nullptr, cr::kShmHeader, PROT_READ | PROT_WRITE, MAP_SHARED, fds[0], 0);
+        if (p.at.pitch < v.w || p.at.pitch > 8192 || p.at.y_at > (64u << 20) || p.at.uv_at > (64u << 20))
+            why = "no such layout of a picture";
+        else if (m == MAP_FAILED)
+            why = std::string("mmap: ") + std::strerror(errno);
+        if (m != MAP_FAILED)
+            p.busy.reset(static_cast<uint32_t *>(m), [](uint32_t *b) { munmap(b, cr::kShmHeader); });
+    }
+    drop_pictures(c, ref);
+    if (!fds.empty()) {
+        close(fds[0]);
+        fds.erase(fds.begin());
+    }
+    if (!why.empty()) {
+        for (int fd : fds)
+            close(fd);
+        answer_pictures(c, ref, why);
+        return;
+    }
+    p.fds = fds;
+    c.pictures[ref] = p;
+    if (!gpu_)
+        gpu_.reset(new TileGpu);
+    follow_pictures();
+}
+
+void Server::answer_pictures(Client &c, uint32_t ref, const std::string &why)
+{
+    send(c, cr::json_object({{"ev", cr::json_quote("pictures")}, {"ref", std::to_string(ref)},
+                             {"ok", why.empty() ? "1" : "0"}, {"reason", cr::json_quote(why)}}));
+    if (!why.empty())
+        log_info("client %llu (%s): layer %u's pictures not taken: %s", (unsigned long long)c.id, c.app.c_str(), ref,
+                 why.c_str());
+}
+
+void Server::drop_pictures(Client &c, uint32_t ref)
+{
+    auto p = c.pictures.find(ref);
+    if (p == c.pictures.end())
+        return;
+    for (int fd : p->second.fds)
+        close(fd);
+    c.pictures.erase(p);
+}
+
+/* Pictures waiting for the GPU to start, and all of them once it fails. */
+void Server::follow_pictures()
+{
+    pictures_wait_ = false;
+    if (!gpu_)
+        return;
+    for (Client &c : clients_)
+        for (auto it = c.pictures.begin(); it != c.pictures.end();) {
+            const uint32_t ref = it->first;
+            Client::Pictures &p = (it++)->second;   /* drop_pictures() below */
+            std::string why;
+            const TileGpu::State s = gpu_->state(p.at.w, p.at.h, &why);
+            if (s == TileGpu::State::Starting) {
+                pictures_wait_ = true;
+                continue;
+            }
+            if (s == TileGpu::State::Ready && p.fds.empty())
+                continue;
+            for (int fd : p.fds) {
+                if (why.empty())
+                    p.pics.push_back(gpu_->import(fd, p.at, &why));
+                close(fd);
+            }
+            p.fds.clear();
+            p.held.resize(p.pics.size());
+            answer_pictures(c, ref, why);
+            if (!why.empty())
+                drop_pictures(c, ref);
+        }
+}
+
+void Server::on_picture(Client &c, const char *body, size_t n, int64_t now_ms)
+{
+    if (c.parked)
+        return;
+    uint32_t ref = 0, k = 0;
+    if (!cr::parse_slot(body, n, &ref, &k)) {
+        error(c, "picture", 0, "malformed picture");
+        return;
+    }
+    auto it = c.refs.find(ref);
+    Layer *l = it == c.refs.end() ? nullptr : comp_->layer(c.id, it->second);
+    auto p = c.pictures.find(ref);
+    std::string why;
+    if (p == c.pictures.end() || !l || l->layer_kind() != LayerKind::Video)
+        why = "no pictures for this layer";
+    else if (k >= p->second.pics.size())
+        why = "no such picture";
+    if (why.empty()) {
+        if (guard_.on() && !l->ready(now_ms))
+            note(c, l->target(), now_ms);   /* its first content */
+        /* Its word is cleared once no layer holds it, which may be after
+         * another set has taken this one's place. */
+        std::shared_ptr<const GpuPicture> held = p->second.held[k].lock();
+        if (!held) {
+            const std::shared_ptr<uint32_t> busy = p->second.busy;
+            const std::shared_ptr<GpuPicture> pic = p->second.pics[k];
+            gpu_->changed(pic.get());
+            held.reset(pic.get(), [busy, pic, k](const GpuPicture *) {
+                __atomic_store_n(busy.get() + k, 0u, __ATOMIC_RELEASE);
+            });
+            p->second.held[k] = held;
+        }
+        static_cast<VideoLayer *>(l)->offer(held, gpu_, now_ms);
+        p->second.frames++;
+        status_gen_++;
+    }
+    std::string &last = c.frame_error[l ? ref : 0];
+    if (!why.empty() && why != last)
+        error(c, "picture", ref, why);
+    last = why;
 }
 
 bool Server::stencil_ok(const LayerParams &p) const
@@ -2629,6 +2789,14 @@ std::string Server::format_status(int64_t now_ms, bool live) const
             if (m != c.shm.end())
                 s += "  " + std::to_string((unsigned long long)m->second.frames) + " frames through its shared buffer of " +
                      std::to_string(m->second.slots) + " slots\n";
+            auto p = c.pictures.find(kv.first);
+            if (p != c.pictures.end()) {
+                const TileGpu::Stats &g = gpu_->stats();
+                std::snprintf(line, sizeof line, "  %llu frames as pictures on the GPU: %llu compared, %llu coded, %llu read back\n",
+                              (unsigned long long)p->second.frames, (unsigned long long)g.compared,
+                              (unsigned long long)g.coded, (unsigned long long)g.read);
+                s += line;
+            }
         }
     return s;
 }

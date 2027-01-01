@@ -44,7 +44,7 @@ static void ok(const char *name, bool cond)
 }
 
 /* The frames go as pictures on the GPU, here Mesa's software renderer. */
-static TileGpu *gpu;
+static std::shared_ptr<TileGpu> gpu;
 static void give(VideoLayer &l, const Bytes &f, int64_t now)
 {
     if (gpu)
@@ -925,7 +925,8 @@ int main(int argc, char **argv)
     for (const auto &t : on_gpu) {
         if (part != t.name)
             continue;
-        TileGpu g;
+        gpu = std::make_shared<TileGpu>();
+        TileGpu &g = *gpu;
         std::string why;
         TileGpu::State s;
         while ((s = g.state(W, H, &why)) == TileGpu::State::Starting)
@@ -934,7 +935,6 @@ int main(int argc, char **argv)
             std::printf("skip: %s\n", why.c_str());
             return 0;
         }
-        gpu = &g;
         t.test();
         std::printf("     %llu pictures compared, %llu coded, %llu read back\n", (unsigned long long)g.stats().compared,
                     (unsigned long long)g.stats().coded, (unsigned long long)g.stats().read);

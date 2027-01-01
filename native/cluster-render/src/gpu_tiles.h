@@ -53,6 +53,8 @@ private:
     uint32_t w_ = 0, h_ = 0;
     unsigned tex_[2] = {0, 0};
     void *image_[2] = {nullptr, nullptr};
+    std::shared_ptr<const uint8_t> file_;   /* TileGpu::changed()'s */
+    GpuLayout at_;
 };
 
 class TileGpu {
@@ -71,9 +73,15 @@ public:
     State state(uint32_t w, uint32_t h, std::string *why);
     /* A step failed: why, for the log; nothing of it is used again. */
     bool failed() const { return failed_; }
+    /* Ends its use. Always false. */
+    bool fail(const std::string &why);
 
     /* The dma-buf fd (the caller's still) as a picture; null with *why. */
     std::shared_ptr<GpuPicture> import(int fd, const GpuLayout &at, std::string *why);
+    /* The picture's buffer has another picture. Only a display of no device
+     * (the host's tests) needs to be told: it takes a file in memory for a
+     * dma-buf, and a copy of it each time. */
+    void changed(GpuPicture *p);
     /* A copy of a 4:2:0 atlas (yuv_atlas.h). */
     std::shared_ptr<GpuPicture> upload(const uint8_t *atlas, uint32_t w, uint32_t h);
     /* The picture as an atlas; false when it failed. */
@@ -111,7 +119,7 @@ private:
     void load(bool padded);
     bool make_programs(bool padded, std::string *why);
     bool current();
-    bool fail(const std::string &why);
+    void storage(GpuPicture *p);
     /* Waits for what was submitted. */
     bool wait();
     bool reserve(unsigned k, size_t bytes, unsigned usage);

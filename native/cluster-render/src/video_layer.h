@@ -148,7 +148,7 @@ public:
     void offer(std::shared_ptr<const uint8_t> slot, int64_t now_ms, bool keep);
     /* The same as a picture on the GPU, which the layer holds until later
      * frames have taken its place: at most two. Only when takes_pictures(). */
-    void offer(std::shared_ptr<const GpuPicture> picture, TileGpu *gpu, int64_t now_ms);
+    void offer(std::shared_ptr<const GpuPicture> picture, const std::shared_ptr<TileGpu> &gpu, int64_t now_ms);
     bool takes_pictures() const { return tiles_ != nullptr; }
     /* A frame that is the last one offered again, byte for byte: staged,
      * counted and kept live as that frame would be, with nothing to copy and
@@ -402,7 +402,7 @@ private:
     /* always_packed: kept_ may take shown_'s place, when it is a picture on
      * the GPU; into shown_ again, for what compares on the CPU. */
     void settle_kept();
-    TileGpu *gpu_ = nullptr;
+    std::shared_ptr<TileGpu> gpu_;
     /* The last picture that was looked at, whether it is the newest frame
      * still, and whether what it showed went or needed no write: one like it
      * is then a repeat. */

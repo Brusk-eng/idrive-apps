@@ -4,6 +4,7 @@
 
 #include <dlfcn.h>
 #include <fcntl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -326,13 +327,25 @@ static void nearest(GlApi &g)
 std::shared_ptr<GpuPicture> TileGpu::import(int fd, const GpuLayout &at, std::string *why)
 {
     *why = "the GPU takes no buffers";
-    if (!current() || !gl_->dma_buf)
+    if (!current() || (gl_->gbm && !gl_->dma_buf))
         return nullptr;
     GlApi &g = *gl_;
     std::shared_ptr<GpuPicture> p(new GpuPicture);
     p->gl_ = gl_;
     p->w_ = at.w;
     p->h_ = at.h;
+    p->at_ = at;
+    if (!g.gbm) {
+        const size_t size = at.uv_at + (size_t)at.pitch * at.h / 2;
+        void *m = mmap(nullptr, size, PROT_READ, MAP_SHARED, fd, 0);
+        if (m == MAP_FAILED)
+            return nullptr;
+        p->file_.reset((const uint8_t *)m, [size](const uint8_t *m) { munmap(const_cast<uint8_t *>(m), size); });
+        storage(p.get());
+        changed(p.get());
+        why->clear();
+        return p;
+    }
     while (g.GetError()) {
     }
     g.GenTextures(2, p->tex_);
@@ -353,6 +366,31 @@ std::shared_ptr<GpuPicture> TileGpu::import(int fd, const GpuLayout &at, std::st
     return p;
 }
 
+/* Textures of its own for a picture. */
+void TileGpu::storage(GpuPicture *p)
+{
+    GlApi &g = *gl_;
+    g.GenTextures(2, p->tex_);
+    for (int k = 0; k < 2; k++) {
+        g.BindTexture(kTexture2D, p->tex_[k]);
+        g.TexStorage2D(kTexture2D, 1, kRgba8, (int)p->w_ / 4, (int)(k ? p->h_ / 2 : p->h_));
+        nearest(g);
+    }
+}
+
+void TileGpu::changed(GpuPicture *p)
+{
+    if (!p->file_ || !current())
+        return;
+    GlApi &g = *gl_;
+    for (int k = 0; k < 2; k++) {
+        g.BindTexture(kTexture2D, p->tex_[k]);
+        for (uint32_t y = 0; y < (k ? p->h_ / 2 : p->h_); y++)
+            g.TexSubImage2D(kTexture2D, 0, 0, (int)y, (int)p->w_ / 4, 1, kRgba, kBytes,
+                            p->file_.get() + (k ? p->at_.uv_at : p->at_.y_at) + (size_t)y * p->at_.pitch);
+    }
+}
+
 std::shared_ptr<GpuPicture> TileGpu::upload(const uint8_t *atlas, uint32_t w, uint32_t h)
 {
     if (!current())
@@ -368,12 +406,10 @@ std::shared_ptr<GpuPicture> TileGpu::upload(const uint8_t *atlas, uint32_t w, ui
             nv12_[(size_t)y * w + 2 * x] = atlas[(size_t)(h + y) * w + x];
             nv12_[(size_t)y * w + 2 * x + 1] = atlas[(size_t)(h + y) * w + w / 2 + x];
         }
-    g.GenTextures(2, p->tex_);
+    storage(p.get());
     for (int k = 0; k < 2; k++) {
         g.BindTexture(kTexture2D, p->tex_[k]);
-        g.TexStorage2D(kTexture2D, 1, kRgba8, (int)w / 4, (int)(k ? h / 2 : h));
         g.TexSubImage2D(kTexture2D, 0, 0, 0, (int)w / 4, (int)(k ? h / 2 : h), kRgba, kBytes, k ? nv12_.data() : atlas);
-        nearest(g);
     }
     return p;
 }
