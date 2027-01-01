@@ -289,6 +289,16 @@ void MapFeeds::offer_part(std::vector<uint8_t> *atlas, uint64_t id, const Output
         cluster_->offer_part(atlas, id, part, now_ms);
 }
 
+void MapFeeds::offer_picture(const std::shared_ptr<const cr::Picture> &picture, uint64_t id, const OutputPart &part,
+                             int64_t now_ms)
+{
+    id_ = id;
+    if (cluster_)
+        cluster_->offer_picture(picture, id, part, now_ms);
+    if (hud_)
+        hud_->changed(id);
+}
+
 void MapFeeds::repeat(uint64_t id, int64_t now_ms)
 {
     id_ = id;

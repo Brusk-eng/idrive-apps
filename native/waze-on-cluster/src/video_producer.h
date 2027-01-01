@@ -51,6 +51,16 @@
  * watch and the minute's tally as the whole frame's do, sampled at their
  * size. Without set_part nothing of it runs.
  *
+ * Pictures in the GPU's memory (want_pictures, use_pictures; decoder_msdk.h).
+ * While whoever takes the frames wants them so, a set is made for the
+ * frames' size (pictures()), and once the taker has it the frames come in it
+ * (take_picture), no pixel of them on the CPU. Only a stream that shows a
+ * picture gets there: a blank one's frames stay as they were, every one
+ * sampled. In the GPU's memory a frame is sampled kSampleMs after the last,
+ * on a coarse grid, for the freeze watch and the minute's tally; one that
+ * looks blank ends it until the stream has shown a picture for kShownMs.
+ * When their use ends the newest frame comes again, whole (a late picture).
+ *
  * Layouts (set_layout, layout_state.h). The decoder serves the layout asked
  * for from the access unit switch_at picks for it: the first IDR arriving
  * soon after the view notice, else the first frame arriving a frame interval
@@ -135,6 +145,11 @@ public:
     /* Publish decode-thread stats to the probe snapshot at most this often
      * unless SPS or decoder state changes. */
     static const int kProbePublishMs = 250;
+    /* Frames in the GPU's memory: one sampled this often, on a grid of this
+     * step; and how long a stream shows a picture before its frames go there
+     * again after one that looked blank. */
+    static const int kSampleMs = 500, kShownMs = 2000;
+    static const uint32_t kSampleStep = 32;
 
     explicit VideoProducer(const VideoConfig &cfg);
     ~VideoProducer();
@@ -145,6 +160,15 @@ public:
      * the part of the frame it is (set_part; unset: the whole frame). */
     bool take(std::vector<uint8_t> *frame, uint64_t *id, bool *same, OutputPart *part = nullptr, uint32_t *w = nullptr,
               uint32_t *h = nullptr, HudPart *hud = nullptr);
+    /* take()'s, when the newest frame is in the GPU's memory: that picture
+     * in place of the atlas, once take() said true. */
+    std::shared_ptr<const cr::Picture> take_picture() { return std::move(taken_picture_); }
+    /* The taker of the frames wants them in the GPU's memory or not; the set
+     * for their size, null while there is none; and the set it has taken
+     * (null: none), in which they then come. Main thread. */
+    void want_pictures(bool on);
+    std::shared_ptr<const cr::PictureSet> pictures() const;
+    void use_pictures(const std::shared_ptr<const cr::PictureSet> &set);
     /* The layout of projection `stream` (Decoder::kLayouts of them) the
      * decoder serves from the access unit switch_at picks (the header's
      * "Layouts"). Main thread. */
@@ -355,6 +379,23 @@ private:
      * (source thread). */
     std::unique_ptr<ChangeSampler> part_change_;
     uint32_t part_change_w_ = 0, part_change_h_ = 0;
+    /* Pictures in the GPU's memory. */
+    std::shared_ptr<const cr::Picture> back_picture_;    /* in back_'s place (frame_mutex_) */
+    std::shared_ptr<const cr::Picture> taken_picture_;   /* main thread */
+    bool pictures_asked_ = false;                        /* main thread */
+    std::shared_ptr<const cr::PictureSet> use_asked_;    /* main thread */
+    std::shared_ptr<const cr::PictureSet> set_, use_;    /* the decoder's, and the one to use (frame_mutex_) */
+    std::atomic<bool> gpu_wanted_{false}, gpu_due_{false};   /* asked for; something of it is not the decoder's yet */
+    bool last_on_gpu_ = false;       /* the newest picture came so (decode_mutex_) */
+    int64_t shown_since_ms_ = -1;    /* the stream's sampled frames show a picture since (decode_mutex_) */
+    int64_t sampled_ms_ = -1;
+    bool unsampled_ = false;         /* the driver gave no look at one: none any more */
+    std::unique_ptr<ChangeSampler> gpu_change_;   /* of the coarse grid */
+    uint32_t gpu_change_w_ = 0, gpu_change_h_ = 0;
+    std::vector<uint8_t> luma_;
+    void pass_pictures(int64_t now_ms);
+    /* A frame in the GPU's memory: whether it changed, and its blank. */
+    bool sample_picture(const VideoFrame &f, int64_t now_ms, bool *blank);
     OutputPart part_asked_;          /* main thread */
     LayoutServe layout_wanted_[Decoder::kLayouts];   /* set_layout's (frame_mutex_) */
     std::atomic<bool> layout_due_{false};   /* layout_wanted_ not taken by the decode side yet */

@@ -61,6 +61,12 @@
  * through the worker. A layer made for another part, or for none, starts
  * from the next frame, not a part of the old one.
  *
+ * Pictures in the GPU's memory (pictures, offer_picture; cluster-render
+ * PROTOCOL.md "Pictures"): a layer that shows the frames as they come, or
+ * the part VPP makes, takes them so once the renderer has the decoder's set
+ * for it. The newest is held for a layer made again, as an atlas would be,
+ * and goes to it once it has the set too.
+ *
  * Unseen: while the renderer reports the visible layer waiting with its
  * target parked, waiting or unavailable (the cluster shows other content
  * in the slot, the slot is locked, the HUD gives way to BMW's lists, the
@@ -284,6 +290,16 @@ public:
     /* The newest decoded frame as that part (part's size), taken as offer()
      * takes it; dropped unless it is part(). */
     void offer_part(std::vector<uint8_t> *atlas, uint64_t id, const OutputPart &part, int64_t now_ms);
+    /* The frames may come in the GPU's memory: nothing here needs their
+     * pixels. */
+    bool wants_pictures() const;
+    /* Offers the renderer a set of them (null: none); true once the layer
+     * takes its pictures. Called each pass. */
+    bool pictures(const std::shared_ptr<const cr::PictureSet> &set);
+    /* The newest decoded frame as one of that set, of part (unset: all of
+     * it); in place of offer() and offer_part(). */
+    void offer_picture(const std::shared_ptr<const cr::Picture> &picture, uint64_t id, const OutputPart &part,
+                       int64_t now_ms);
     /* The newest decoded frame, held for the layer to take when it can
      * (swapped, as offer does): a feed made after it starts from it. */
     void hold(std::vector<uint8_t> *atlas, uint64_t id);
@@ -350,6 +366,9 @@ private:
     bool sending() const;
     /* The newest picture to the layer: the held frame, else a repeat. */
     void send_newest();
+    /* The held frame to the layer, either way; false when it did not go. */
+    bool send_held();
+    void drop_held();
     /* Makes the layer visible once the newest frame has gone. */
     void show_when_sent();
     void follow_seen(int64_t now_ms);
@@ -400,6 +419,7 @@ private:
      * is one, unless another feed or the worker has it. */
     std::vector<uint8_t> held_;
     bool held_new_ = false;       /* the newest picture has not gone to the layer */
+    std::shared_ptr<const cr::Picture> held_pic_;   /* the newest, in the GPU's memory: held_ is none then */
     bool elsewhere_ = false;      /* another feed has it (changed) */
     bool in_worker_ = false;      /* the worker has it, given back with its scaled frame */
     uint64_t id_ = 0;             /* the newest frame's */

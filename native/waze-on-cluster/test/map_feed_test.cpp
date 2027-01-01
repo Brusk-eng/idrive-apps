@@ -26,6 +26,8 @@
 #include "cluster_render/protocol.h"
 #include "test/fake_graph.h"
 #include "test/fake_port.h"
+#include "test/picture_pool.h"
+#include "test/tile_pictures.h"
 #include "../src/map_feed.h"
 #include "src/log.h"
 #include "../src/map_feeds.h"
@@ -2257,8 +2259,77 @@ static void hosted_card_setting()
     ok("hosted card setting: the host gone: the compact card below the arrow again", drawn() == "0: 364,418 34");
 }
 
-int main()
+/* The frames in the GPU's memory, through the renderer: taken once it has
+ * their set, held for a layer made again, and a host's part. */
+static void gpu_pictures()
 {
+    Rig b;
+    b.sc.backend = "id7";
+    b.sc.budget.max_bps = 3500 * 1024;
+    b.start();
+    b.pump(100);
+    MapFeed &f = *b.feed;
+    const std::vector<uint8_t> first = map_picture(1088, 480, 0);
+    b.pump(400, &first);
+    PicturePool pool(1088, 480, 6);
+    ok("GPU memory: wanted by a map shown at its frames' size", f.wants_pictures());
+    bool taken = false;
+    for (int i = 0; i < 2000 && !(taken = f.pictures(pool.set)); i++) {
+        b.pump(5);
+        usleep(3000);
+    }
+    if (!taken && b.svc->server().gpu() && b.svc->server().gpu()->failed()) {
+        std::printf("skip: no GPU here\n");
+        return;
+    }
+    std::string why;
+    if (!taken && b.svc->server().gpu() && b.svc->server().gpu()->state(1088, 480, &why) == crs::TileGpu::State::Failed) {
+        std::printf("skip: %s\n", why.c_str());
+        return;
+    }
+    ok("GPU memory: the renderer has the set", taken);
+    auto frames = [&] {
+        const std::string s = b.svc->server().status_text(b.now);
+        const size_t at = s.find(" frames as pictures on the GPU");
+        return at == std::string::npos ? -1 : std::atoi(s.c_str() + s.rfind(' ', at - 1));
+    };
+    bool room = true;
+    for (int i = 1; i <= 10; i++) {
+        const auto p = pool.next(map_picture(1088, 480, i % 4));
+        room = room && p;
+        f.offer_picture(p, (uint64_t)i, OutputPart(), b.now);
+        b.pump(35);
+    }
+    ok("GPU memory: each frame goes so, and comes free again", room && frames() == 10);
+    std::vector<uint8_t> px;
+    ok("GPU memory: no pixels of it here", !f.latest(&px));
+    /* The renderer goes and comes back: the newest picture goes to the layer
+     * made again once it has the set, with no new frame. */
+    b.start();
+    b.pump(3000);
+    for (int i = 0; i < 2000 && !(taken = f.pictures(pool.set)); i++) {
+        b.pump(5);
+        usleep(3000);
+    }
+    b.pump(200);
+    ok("GPU memory: a renderer started again gets the newest", taken && frames() == 1 && f.status("").state == "showing");
+    /* And a whole frame after it, as when an app reads the map's pictures. */
+    ok("GPU memory: no set: taken no more", !f.pictures(nullptr));
+    b.pump(300, &first);
+    ok("GPU memory: whole frames again", f.status("").state == "showing" && frames() == 1);
+    /* One made for a part the layer does not show. */
+    f.offer_picture(pool.next(first), 50, OutputPart{0, 0, 544, 240, 272, 120}, b.now);
+    b.pump(50);
+    ok("GPU memory: a part not asked for is dropped", frames() == 1 && pool.free() == 6);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 1 && std::string(argv[1]) == "gpu") {
+        signal(SIGPIPE, SIG_IGN);
+        gpu_pictures();
+        return failures ? 1 : 0;
+    }
     layout_frames();
     signal(SIGPIPE, SIG_IGN);
     setvbuf(stdout, nullptr, _IONBF, 0);

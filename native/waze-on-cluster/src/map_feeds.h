@@ -117,6 +117,12 @@ public:
      * frame); and a frame that is a part, to the cluster's feed only. */
     OutputPart part() const { return cluster_ && !hud_ ? cluster_->part() : OutputPart(); }
     void offer_part(std::vector<uint8_t> *atlas, uint64_t id, const OutputPart &part, int64_t now_ms);
+    /* The frames in the GPU's memory, for the cluster's feed alone: the HUD's
+     * scales them (MapFeed::wants_pictures, pictures, offer_picture). */
+    bool wants_pictures() const { return cluster_ && !hud_ && cluster_->wants_pictures(); }
+    bool pictures(const std::shared_ptr<const cr::PictureSet> &set) { return cluster_ && !hud_ && cluster_->pictures(set); }
+    void offer_picture(const std::shared_ptr<const cr::Picture> &picture, uint64_t id, const OutputPart &part,
+                       int64_t now_ms);
     void set_stream(bool live, bool frozen, Picture picture);
 
     FeedStatus status(const std::string &decode, const std::string &stream = std::string()) const;
