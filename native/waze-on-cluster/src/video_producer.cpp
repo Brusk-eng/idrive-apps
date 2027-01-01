@@ -256,21 +256,24 @@ void VideoProducer::publish_probe(bool force, bool wake_decode, int64_t now_ms)
 
 void VideoProducer::receive(const uint8_t *data, size_t len, int source)
 {
-    /* A frame's packets share their RTP timestamp. */
-    bool frame_start = false;
+    /* A frame's packets share their RTP timestamp. Its first packet ends the
+     * one before, as the marker may its own; the others finish nothing until
+     * none has come for kAuIdleFlushMs. */
+    bool frame_start = false, ends = true;
     if (len >= 12 && (data[0] & 0xc0) == 0x80) {
         const int64_t ts = (int64_t)data[4] << 24 | data[5] << 16 | data[6] << 8 | data[7];
         frame_start = ts != rtp_ts_[source];
         rtp_ts_[source] = ts;
+        ends = frame_start || (data[1] & 0x80);
     }
-    queue_.push(data, len, source, frame_start);
+    queue_.push(data, len, source, frame_start, ends ? 0 : (int64_t)kAuIdleFlushMs * 1000);
 }
 
 void VideoProducer::decode_loop()
 {
     PacketQueue::Packet p;
     while (!queue_.closed()) {
-        if (queue_.try_pop(&p) || queue_.pop(&p, decode_wait_ms())) {
+        if (queue_.try_pop(&p) || queue_.pop_us(&p, decode_wait_us())) {
             feed_datagram_batch(&p);
         } else {
             const int64_t now = cld::now_ms();
@@ -294,33 +297,38 @@ void VideoProducer::decode_loop()
     }
 }
 
-int VideoProducer::decode_wait_ms() const
+int64_t VideoProducer::decode_wait_us() const
 {
     if (gpu_due_.load())
         return 0;
     const bool need_paced = paced_.load();
     const bool need_probe = probe_dirty_.load();
     const int64_t now = (need_paced || need_probe) ? cld::now_ms() : 0;
-    int wait_ms = need_paced ? late_wait_ms(now) : -1;
+    int64_t wait_us = -1;
+    auto within = [&wait_us](int64_t us) {
+        us = std::max<int64_t>(0, us);
+        wait_us = wait_us < 0 ? us : std::min(wait_us, us);
+    };
+    if (need_paced) {
+        const int late = late_wait_ms(now);
+        if (late >= 0)
+            within((int64_t)late * 1000);
+    }
     {
         std::lock_guard<std::mutex> lock(decode_mutex_);
-        if (unseen_) {
-            const int sample = (int)std::max<int64_t>(0, sampled_ms_ + kSampleMs - cld::now_ms());
-            wait_ms = wait_ms < 0 ? sample : std::min(wait_ms, sample);
-        }
+        if (unseen_)
+            within((sampled_ms_ + kSampleMs - cld::now_ms()) * 1000);
     }
-    if (rtp_au_open_) {
-        const int64_t rem_us = au_last_us_ + (int64_t)kAuIdleFlushMs * 1000 - PacketQueue::now_us();
-        const int au_wait = rem_us <= 0 ? 0 : (int)((rem_us + 999) / 1000);
-        wait_ms = wait_ms < 0 ? au_wait : std::min(wait_ms, au_wait);
-    }
+    const int64_t idle_us = PacketQueue::now_us() - (int64_t)kAuIdleFlushMs * 1000;
+    if (rtp_au_open_)
+        within(au_last_us_ - idle_us);
+    else if (rtp_last_us_ > idle_us)
+        within(rtp_last_us_ - idle_us);
     if (need_probe) {
         const int64_t last = probe_published_ms_.load();
-        const int64_t rem = last < 0 ? 0 : last + kProbePublishMs - now;
-        const int probe_wait = rem <= 0 ? 0 : (int)rem;
-        wait_ms = wait_ms < 0 ? probe_wait : std::min(wait_ms, probe_wait);
+        within(last < 0 ? 0 : (last + kProbePublishMs - now) * 1000);
     }
-    return wait_ms;
+    return wait_us;
 }
 
 int VideoProducer::late_wait_ms(int64_t now_ms) const
@@ -341,6 +349,7 @@ void VideoProducer::flush_rtp_au(int64_t now_ms)
         feed_now_ms_ = now_ms;
         rtp_.flush_au(rtp_sink_);
         rtp_au_open_ = rtp_.has_open_vcl_au();
+        rtp_last_us_ = -1;
         publish_probe(false, false, now_ms);
         logs.swap(pending_logs_);
     }
@@ -432,6 +441,7 @@ void VideoProducer::feed_datagram_batch(PacketQueue::Packet *p)
             packet_ = p;
             rtp_.push(data, len, rtp_sink_);
             packet_ = nullptr;
+            rtp_last_us_ = rtp_.unfinished() ? p->arrived_us : -1;
             if (frame_decoded_ || nwaits >= kMaxBatch || !queue_.try_pop(p))
                 break;
             if (!is_rtp(*p)) {

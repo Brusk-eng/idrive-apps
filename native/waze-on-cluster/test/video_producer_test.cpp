@@ -28,6 +28,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -123,6 +124,32 @@ struct Rtp {
     }
     ~Rtp() { close(fd); }
 
+    /* A frame without the marker, its slice in n fragments gap_ms apart but
+     * for late_ms before the last; when that went. A byte each, past the
+     * slice's own the zeros that may follow it. */
+    int64_t send_slowly(uint8_t content, int n, int gap_ms, int late_ms)
+    {
+        std::string slice = access_unit(nullptr, false, content).substr(4);
+        slice.resize(std::max(slice.size(), (size_t)n + 1), '\0');
+        ts += 3000;
+        for (int k = 0; k < n; k++) {
+            sleep_ms(k == n - 1 ? late_ms : k ? gap_ms : 0);
+            std::string pkt(12, '\0');
+            pkt[0] = (char)0x80;
+            pkt[1] = (char)96;
+            pkt[2] = (char)(seq >> 8);
+            pkt[3] = (char)seq;
+            seq++;
+            for (int i = 0; i < 4; i++)
+                pkt[4 + i] = (char)(ts >> (24 - 8 * i));
+            pkt[8] = 1;
+            pkt += (char)((slice[0] & 0xe0) | 28);
+            pkt += (char)((slice[0] & 0x1f) | (k ? 0 : 0x80) | (k == n - 1 ? 0x40 : 0));
+            pkt += slice.substr(1 + (size_t)k, k == n - 1 ? std::string::npos : 1);
+            sendto(fd, pkt.data(), pkt.size(), 0, (const sockaddr *)&to, sizeof to);
+        }
+        return now_ms();
+    }
     void send(const char *sps, bool idr, uint8_t content, bool mark_slice = true)
     {
         const std::string au = access_unit(sps, idr, content);
@@ -326,6 +353,20 @@ static void rtp_idle_flush()
     const Picture p2 = next_picture(p, 500);
     ok("rtp idle flush: unmarked P-slice delivered without next frame", p2.got && p2.content == 41 && p2.at - t1 < 200);
     ok("rtp idle flush: each frame counted once", decoded(p) == 2);
+
+    /* A slice in packets that come one by one, and one with a pause longer
+     * than the idle time before its last. */
+    for (const int late : {2, 60}) {
+        sleep_ms(50);
+        const uint8_t content = (uint8_t)(42 + late);
+        int64_t sent = 0;
+        std::thread sender([&] { sent = rtp.send_slowly(content, 12, 2, late); });
+        const Picture slow = next_picture(p, 1000);
+        sender.join();
+        ok(late > 8 ? "rtp idle flush: a slice whose end is late, whole" : "rtp idle flush: a slice in many packets, whole, once its last is in",
+           slow.got && slow.content == content && slow.at - sent >= VideoProducer::kAuIdleFlushMs - 1 && slow.at - sent < 200);
+    }
+    ok("rtp idle flush: each of those counted once", decoded(p) == 4);
 }
 
 /* Frames whose size differs from tex_width x tex_height (!sized) must neither

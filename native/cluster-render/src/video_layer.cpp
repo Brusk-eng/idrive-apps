@@ -255,7 +255,11 @@ bool VideoLayer::compared(const std::shared_ptr<const GpuPicture> &now, const st
         return false;
     if (now != now_ || was != was_) {
         now_.reset();
-        if (!gpu_->compare(*now, *was, loose_bits(), p_.dirty_threshold, &any_, &past_))
+        /* While the picture moves as a whole it is all coded next, which the
+         * GPU can do in the same turn. */
+        TileGpu::Job next;
+        const bool moves = blocks_shown_ && was == kept_.pic && tiles_->foresee(tile_limit(), &next);
+        if (!gpu_->compare(*now, *was, loose_bits(), p_.dirty_threshold, &any_, &past_, moves ? &next : nullptr))
             return false;
         now_ = now;
         was_ = was;
