@@ -1710,10 +1710,10 @@ void Server::follow_pictures()
             p.fds.clear();
             p.held.resize(p.pics.size());
             answer_pictures(c, ref, why);
-            if (!why.empty())
-                error(c, "pictures", ref, why);   /* the GPU takes none of its buffers: no ordinary no */
-            if (!why.empty())
+            if (!why.empty()) {   /* the GPU takes none of its buffers: no ordinary no */
+                error(c, "pictures", ref, why);
                 drop_pictures(c, ref);
+            }
         }
 }
 

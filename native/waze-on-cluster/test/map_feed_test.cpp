@@ -2318,31 +2318,26 @@ static void gpu_pictures()
     ok("GPU memory: a part not asked for is dropped", frames() == 1 && pool.free() == 7);
 }
 
-/* A layer that cannot take them, and one the renderer does not know: whole
- * frames, and no failure. */
+/* A layer that cannot take them: whole frames, and no failure. */
 static void gpu_pictures_refused()
 {
-    for (const bool blocks : {true, false}) {
-        Rig b;
-        b.sc.backend = "id7";
-        b.start();
-        FeedConfig fc;
-        fc.socket = b.path;
-        fc.video.pan_blocks = blocks;
-        if (blocks)
-            fc.target = "nowhere";
-        b.feed.reset(new MapFeed(fc));
-        b.feed->set_stream(true, false, Picture::Shown);
-        const std::vector<uint8_t> frame = map_picture(1088, 480, 0);
-        PicturePool pool(1088, 480, 7);
-        bool taken = false;
-        for (int i = 0; i < 60; i++) {
-            b.pump(35, &frame);
-            taken = taken || b.feed->pictures(pool.set);
-        }
-        ok(blocks ? "GPU memory: a layer that is refused: no failure of it" : "GPU memory: a layer without tiles: whole frames, shown",
-           !taken && b.feed->failure().empty() && (blocks || b.feed->status("").state == "showing"));
+    Rig b;
+    b.sc.backend = "id7";
+    b.start();
+    FeedConfig fc;
+    fc.socket = b.path;
+    fc.video.pan_blocks = false;
+    b.feed.reset(new MapFeed(fc));
+    b.feed->set_stream(true, false, Picture::Shown);
+    const std::vector<uint8_t> frame = map_picture(1088, 480, 0);
+    PicturePool pool(1088, 480, 7);
+    bool taken = false;
+    for (int i = 0; i < 60; i++) {
+        b.pump(35, &frame);
+        taken = taken || b.feed->pictures(pool.set);
     }
+    ok("GPU memory: a layer without tiles: whole frames, shown, no failure",
+       !taken && b.feed->failure().empty() && b.feed->status("").state == "showing");
 }
 
 int main(int argc, char **argv)

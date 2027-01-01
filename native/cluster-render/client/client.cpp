@@ -505,8 +505,11 @@ void Client::write_out()
         if (w < 0 && with_fds && errno != EAGAIN && errno != EINTR) {
             /* The descriptors not taken: the message goes without them, the
              * service refuses it, and frames go whole on this connection. */
+            const bool pictures = cur_fds_.size() > 1;
             close_fds();
             shm_frames_ = takes_pictures_ = false;
+            if (pictures && on_error)
+                on_error("pictures", 0, "their descriptors could not be sent");
             continue;
         }
         if (w < 0) {
