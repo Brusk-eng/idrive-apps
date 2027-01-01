@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Kartor i kombiinstrumentet",
     "description": "Visar CarPlay- eller Android Auto-kartan i kombiinstrumentet och, om du vill, på HUD. På bilar som stöds slås den på av sig själv efter installationen och en omstart av huvudenheten."
+  },
+  "video-in-motion": {
+    "title": "Video i rörelse",
+    "description": "Körs i bakgrunden för appen Video i rörelse och installeras med den."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video i rörelse",
+    "description": "Låter passagerare titta på videor i rörelse. Ett andra val håller även andra funktioner som BMW låser tillgängliga."
   }
 }

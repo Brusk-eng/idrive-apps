@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Kort i instrumentpanelet",
     "description": "Viser CarPlay- eller Android Auto-kortet i instrumentpanelet og, hvis du vælger det, på HUD. På understøttede biler slår det sig selv til, når du har installeret det og genstartet hovedenheden."
+  },
+  "video-in-motion": {
+    "title": "Video i bevægelse",
+    "description": "Kører i baggrunden for appen Video i bevægelse og installeres sammen med den."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video i bevægelse",
+    "description": "Lader passagerer se videoer i bevægelse. En ekstra indstilling holder også andre funktioner, som BMW låser, tilgængelige."
   }
 }

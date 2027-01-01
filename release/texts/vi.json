@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Bản đồ trên bảng đồng hồ",
     "description": "Hiển thị bản đồ CarPlay hoặc Android Auto trên bảng đồng hồ, và trên HUD nếu bạn chọn. Trên xe được hỗ trợ, tự bật sau khi cài đặt và khởi động lại hệ thống."
+  },
+  "video-in-motion": {
+    "title": "Video khi di chuyển",
+    "description": "Chạy nền cho ứng dụng Video khi di chuyển và được cài đặt cùng ứng dụng."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video khi di chuyển",
+    "description": "Cho phép hành khách xem video khi di chuyển. Tùy chọn thứ hai giữ cho các chức năng khác mà BMW khóa vẫn dùng được."
   }
 }

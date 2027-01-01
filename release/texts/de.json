@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Karten im Kombiinstrument",
     "description": "Zeigt die CarPlay- oder Android-Auto-Karte im Kombiinstrument und auf Wunsch im HUD. Bei unterstützten Fahrzeugen schaltet sie sich nach der Installation und einem Neustart der Headunit von selbst ein."
+  },
+  "video-in-motion": {
+    "title": "Video in Bewegung",
+    "description": "Läuft im Hintergrund für die App Video in Bewegung und wird mit ihr installiert."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video in Bewegung",
+    "description": "Lässt Mitfahrer in Bewegung Videos ansehen. Eine zweite Option hält auch andere von BMW gesperrte Funktionen verfügbar."
   }
 }

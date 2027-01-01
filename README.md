@@ -38,6 +38,18 @@ and temperatures, is a separate app.)*
 |---|---|
 | ![Before](docs/hud/hud-before-black-background.jpg) | ![After](docs/hud/hud-night.jpg) |
 
+## Video in motion
+
+Lets passengers watch videos in motion, on iDrive 7. No coding and no button
+sequence. A second option does the same for the other functions BMW locks in
+motion.
+
+![Video in motion](apps/robertn_video_in_motion/docs/page.png)
+
+**Install:** in the Store, install **Video in motion**, then restart the head
+unit: the Store and the app both offer it. Details:
+[Video in motion](apps/robertn_video_in_motion/README.md).
+
 ## For developers
 
 | Path | |
@@ -45,6 +57,8 @@ and temperatures, is a separate app.)*
 | [`native/cluster-render`](native/cluster-render) | the cluster renderer: one service that draws every app's layers on the instrument cluster and the HUD, on iDrive 7 and iDrive 8 |
 | [`native/waze-on-cluster`](native/waze-on-cluster) | the CarPlay map (Waze, Apple Maps or Google Maps), or Android Auto's, on the instrument cluster, drawn through cluster-render |
 | [`apps/robertn_waze_cluster`](apps/robertn_waze_cluster) | the iDrive app for it: where the map shows, the patches' status and buttons, Logs |
+| [`native/video-in-motion`](native/video-in-motion) | holds the HMI's speed locks off as the owner chose, on iDrive 7 |
+| [`apps/robertn_video_in_motion`](apps/robertn_video_in_motion) | the iDrive app for it: a checkbox for each lock |
 | [`release`](release) | builds and publishes the Store catalog |
 | `tools` | `oap_pack.js`, `oap_link.js`: pack the app |
 
@@ -63,6 +77,8 @@ make -C native/waze-on-cluster test test-x86 target
 node apps/robertn_waze_cluster/tools/test_control.js
 node apps/robertn_waze_cluster/tools/test_page.js
 node apps/robertn_waze_cluster/tools/test_i18n.js
+make -C native/video-in-motion test target
+node apps/robertn_video_in_motion/tools/test_page.js
 node release/test/release_test.js
 node release/release.js check                         # reproducible artifacts
 ```
