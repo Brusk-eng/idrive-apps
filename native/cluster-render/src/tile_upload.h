@@ -106,7 +106,7 @@ private:
     uint32_t place(uint32_t n);
     void placed(size_t data, size_t head);
 
-    uint32_t w_, h_, across_, down_, pool_;   /* pool_: its first texel, past the headers */
+    uint32_t w_, h_, across_, down_, pool_, pool_texels_;   /* pool_: its first texel, past the headers */
     crk::TileCoder coder_;
     std::vector<uint32_t> table_[2];   /* each bank's headers */
     bool filled_[2] = {false, false};

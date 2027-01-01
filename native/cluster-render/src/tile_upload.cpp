@@ -13,7 +13,8 @@ using crk::kVideoTile;
 using crk::PixelRect;
 
 TileUpload::TileUpload(uint32_t w, uint32_t h)
-    : w_(w), h_(h), across_(crk::tiles_across(w)), down_(crk::tiles_down(h)), pool_(down_ * kTileTexW), coder_(w, h),
+    : w_(w), h_(h), across_(crk::tiles_across(w)), down_(crk::tiles_down(h)), pool_(down_ * kTileTexW),
+      pool_texels_(kTileTexW * (crk::tile_tex_h(w, h) - down_)), coder_(w, h),
       changed_((size_t)across_ * down_, 0), near_(changed_.size(), 0), coarse_(changed_.size(), 0)
 {
     for (auto &t : table_)
@@ -135,6 +136,11 @@ void TileUpload::copy_coded(uint8_t *dst, const uint8_t *src)
 /* The rectangles of the headers in stale_, in the bank's tiles; their bytes. */
 size_t TileUpload::cover_headers()
 {
+    /* Most of them: all, which covering them one by one comes to as well. */
+    if ((size_t)std::count(stale_.begin(), stale_.end(), 1) * 4 >= tiles() * 3) {
+        headers_.assign(1, PixelRect{0, 0, across_, down_});
+        return tiles() * 4;
+    }
     crk::cover_cells(&stale_, across_, down_, kMaxHeaderRects, &headers_);
     size_t n = 0;
     for (const PixelRect &r : headers_)
@@ -144,19 +150,27 @@ size_t TileUpload::cover_headers()
 
 size_t TileUpload::free_runs(uint32_t need)
 {
-    const uint32_t texels = kTileTexW * (crk::tile_tex_h(w_, h_) - down_);
+    const uint32_t texels = pool_texels_;
+    if (cursor_ + need > texels)
+        cursor_ = 0;
+    runs_.clear();
+    /* Mostly what the ring comes to next is free: no map of the rest. */
+    const uint32_t from = pool_ + cursor_;
+    bool free = true;
+    if (filled_[bank_])
+        for (const uint32_t h : table_[bank_]) {
+            const uint32_t at = crk::tile_data_at(h), n = crk::tile_data_bytes(h) / 4;
+            free = free && (!n || at + n <= from || at >= from + need);
+        }
+    if (free) {
+        runs_.push_back(Run{from, need});
+        return (size_t)need * 4;
+    }
     used_.assign(texels, 0);
     if (filled_[bank_])
         for (uint32_t h : table_[bank_])
             if (const uint32_t n = crk::tile_data_bytes(h) / 4)
                 std::memset(&used_[crk::tile_data_at(h) - pool_], 1, n);
-    if (cursor_ + need > texels)
-        cursor_ = 0;
-    runs_.clear();
-    if (!std::memchr(&used_[cursor_], 1, need)) {
-        runs_.push_back(Run{pool_ + cursor_, need});
-        return (size_t)need * 4;
-    }
     for (uint32_t at = 0; at < texels;) {
         const void *end = std::memchr(&used_[at], !used_[at], texels - at);
         const uint32_t to = end ? (uint32_t)(static_cast<const uint8_t *>(end) - used_.data()) : texels;
@@ -183,7 +197,7 @@ size_t TileUpload::pick(size_t limit, bool any)
     const size_t free = free_runs((uint32_t)need);
     run_ = run_used_ = 0;
     /* Kept tiles in the way of this one and the next. */
-    const uint32_t from = pool_ + cursor_, way = (uint32_t)(2 * need), size = (uint32_t)used_.size();
+    const uint32_t from = pool_ + cursor_, way = (uint32_t)(2 * need), size = pool_texels_;
     size_t kept = 0;
     picked_.clear();
     stale_.resize(tiles());
@@ -304,9 +318,17 @@ bool TileUpload::plan(TileGpu *gpu, const GpuPicture &picture, size_t limit)
     std::vector<uint32_t> &next = next_table();
     data_.resize(c.bytes);
     size_t out = 0;
+    /* In one run the data stay as the GPU put them, end to end. */
+    const bool whole = c.bytes <= (size_t)runs_[0].n * 4;
+    if (whole) {
+        std::memcpy(data_.data(), c.data, c.bytes);
+        out = c.bytes;
+        place((uint32_t)(c.bytes / 4));
+    }
+    const uint32_t moved = runs_[0].at << 13;
     for (uint32_t t : picked_) {
-        const uint32_t header = c.headers[t], n = crk::tile_data_bytes(header);
-        next[t] = header;
+        const uint32_t header = c.headers[t], n = whole ? 0 : crk::tile_data_bytes(header);
+        next[t] = whole && header >> 24 ? header + moved : header;
         if (n) {
             std::memcpy(&data_[out], c.data + (size_t)crk::tile_data_at(header) * 4, n);
             next[t] = (header & ((1u << 13) - 1)) | (place(n / 4) + crk::kTileDataBias) << 13;
