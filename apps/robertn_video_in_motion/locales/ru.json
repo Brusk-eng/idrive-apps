@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "RUSSISCH"
+  ],
+  "rhmiTexts": [
+    "ru_RU"
+  ],
+  "words": {
+    "Video in motion": "Видео в движении",
+    "Video while driving": "Видео во время движения",
+    "Other locked functions while driving": "Другие заблокированные функции во время движения",
+    "Starting…": "Запуск…",
+    "Not supported on this head unit": "Не поддерживается этим устройством",
+    "Available after a head unit restart": "Доступно после перезапуска головного устройства"
+  }
+}

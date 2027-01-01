@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Mapy na zegarach",
     "description": "Wyświetla mapę CarPlay lub Android Auto na zegarach, a jeśli wybierzesz, także na HUD. W obsługiwanych autach włącza się sama po instalacji i ponownym uruchomieniu jednostki głównej."
+  },
+  "video-in-motion": {
+    "title": "Wideo podczas jazdy",
+    "description": "Działa w tle dla aplikacji Wideo podczas jazdy i jest instalowane razem z nią."
+  },
+  "robertn_video_in_motion": {
+    "title": "Wideo podczas jazdy",
+    "description": "Pozwala pasażerom oglądać wideo podczas jazdy. Druga opcja pozostawia dostępne także inne funkcje blokowane przez BMW."
   }
 }

@@ -1,0 +1,18 @@
+{
+  "hmiLanguages": [
+    "CHINESISCH_SIMPLE",
+    "KANTONESISCH_SIMPLE"
+  ],
+  "rhmiTexts": [
+    "zh_CN",
+    "zh_yue_Hans_CN"
+  ],
+  "words": {
+    "Video in motion": "行车视频",
+    "Video while driving": "行驶时播放视频",
+    "Other locked functions while driving": "行驶时使用其他锁定功能",
+    "Starting…": "启动中…",
+    "Not supported on this head unit": "本主机不支持",
+    "Available after a head unit restart": "重启主机后可用"
+  }
+}

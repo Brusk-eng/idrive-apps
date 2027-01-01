@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Mapy na přístrojovém štítu",
     "description": "Zobrazí mapu CarPlay nebo Android Auto na přístrojovém štítu a podle volby i na HUD. U podporovaných vozů se zapne sám po instalaci a restartu hlavní jednotky."
+  },
+  "video-in-motion": {
+    "title": "Video za jízdy",
+    "description": "Běží na pozadí pro aplikaci Video za jízdy a instaluje se s ní."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video za jízdy",
+    "description": "Umožní spolujezdcům sledovat video za jízdy. Druhá volba ponechá dostupné i ostatní funkce, které BMW blokuje."
   }
 }

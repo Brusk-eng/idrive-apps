@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Hărți pe bord",
     "description": "Afișează harta CarPlay sau Android Auto pe bord și, dacă alegeți, pe HUD. Pe mașinile compatibile pornește singură după instalare și repornirea unității."
+  },
+  "video-in-motion": {
+    "title": "Video în mers",
+    "description": "Rulează în fundal pentru aplicația Video în mers și se instalează odată cu ea."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video în mers",
+    "description": "Permite pasagerilor să vadă video în timpul mersului. O a doua opțiune păstrează disponibile și alte funcții blocate de BMW."
   }
 }

@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "ITALIENISCH"
+  ],
+  "rhmiTexts": [
+    "it_IT"
+  ],
+  "words": {
+    "Video in motion": "Video in movimento",
+    "Video while driving": "Video durante la guida",
+    "Other locked functions while driving": "Altre funzioni bloccate durante la guida",
+    "Starting…": "Avvio…",
+    "Not supported on this head unit": "Non supportato da questo sistema",
+    "Available after a head unit restart": "Disponibile dopo il riavvio dell’unità principale"
+  }
+}

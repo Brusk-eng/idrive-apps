@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "INDONESISCH"
+  ],
+  "rhmiTexts": [
+    "id_ID"
+  ],
+  "words": {
+    "Video in motion": "Video saat berjalan",
+    "Video while driving": "Video saat mengemudi",
+    "Other locked functions while driving": "Fungsi terkunci lainnya saat mengemudi",
+    "Starting…": "Memulai…",
+    "Not supported on this head unit": "Tidak didukung di head unit ini",
+    "Available after a head unit restart": "Tersedia setelah head unit dimulai ulang"
+  }
+}

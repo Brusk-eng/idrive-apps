@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Haritalar göstergede",
     "description": "CarPlay veya Android Auto haritasını göstergede, isterseniz HUD'da da gösterir. Desteklenen araçlarda kurulumdan ve ana ünitenin yeniden başlatılmasından sonra kendiliğinden açılır."
+  },
+  "video-in-motion": {
+    "title": "Hareket halinde video",
+    "description": "Hareket halinde video uygulaması için arka planda çalışır ve onunla birlikte yüklenir."
+  },
+  "robertn_video_in_motion": {
+    "title": "Hareket halinde video",
+    "description": "Yolcuların araç hareket halindeyken video izlemesini sağlar. İkinci seçenek, BMW’nin kilitlediği diğer işlevleri de kullanılabilir tutar."
   }
 }

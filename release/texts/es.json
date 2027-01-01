@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Mapas en el cuadro",
     "description": "Muestra el mapa de CarPlay o Android Auto en el cuadro de instrumentos y, si lo eliges, en el HUD. En los coches compatibles se activa solo tras instalarlo y reiniciar la unidad principal."
+  },
+  "video-in-motion": {
+    "title": "Vídeo en marcha",
+    "description": "Funciona en segundo plano para la app Vídeo en marcha y se instala con ella."
+  },
+  "robertn_video_in_motion": {
+    "title": "Vídeo en marcha",
+    "description": "Permite a los pasajeros ver vídeo con el coche en marcha. Una segunda opción mantiene disponibles otras funciones que BMW bloquea."
   }
 }

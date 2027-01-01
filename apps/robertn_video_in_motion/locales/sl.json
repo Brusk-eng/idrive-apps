@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "SLOWENISCH"
+  ],
+  "rhmiTexts": [
+    "sl_SI"
+  ],
+  "words": {
+    "Video in motion": "Video med vožnjo",
+    "Video while driving": "Video med vožnjo",
+    "Other locked functions while driving": "Druge zaklenjene funkcije med vožnjo",
+    "Starting…": "Zagon…",
+    "Not supported on this head unit": "Ta enota ni podprta",
+    "Available after a head unit restart": "Na voljo po ponovnem zagonu glavne enote"
+  }
+}

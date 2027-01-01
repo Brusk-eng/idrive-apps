@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Peta di panel instrumen",
     "description": "Menampilkan peta CarPlay atau Android Auto di panel instrumen, dan di HUD jika Anda memilihnya. Pada mobil yang didukung, peta aktif dengan sendirinya setelah dipasang dan head unit dimulai ulang."
+  },
+  "video-in-motion": {
+    "title": "Video saat berjalan",
+    "description": "Berjalan di latar belakang untuk aplikasi Video saat berjalan dan dipasang bersamanya."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video saat berjalan",
+    "description": "Memungkinkan penumpang menonton video saat mobil berjalan. Opsi kedua juga menjaga fungsi lain yang dikunci BMW tetap tersedia."
   }
 }

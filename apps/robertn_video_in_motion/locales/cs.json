@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "TSCHECHISCH"
+  ],
+  "rhmiTexts": [
+    "cs_CZ"
+  ],
+  "words": {
+    "Video in motion": "Video za jízdy",
+    "Video while driving": "Video za jízdy",
+    "Other locked functions while driving": "Ostatní blokované funkce za jízdy",
+    "Starting…": "Spouštění…",
+    "Not supported on this head unit": "Tato jednotka není podporována",
+    "Available after a head unit restart": "K dispozici po restartu řídicí jednotky"
+  }
+}

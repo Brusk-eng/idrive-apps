@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "KOREANISCH"
+  ],
+  "rhmiTexts": [
+    "ko_KR"
+  ],
+  "words": {
+    "Video in motion": "주행 중 비디오",
+    "Video while driving": "주행 중 비디오",
+    "Other locked functions while driving": "주행 중 기타 잠긴 기능",
+    "Starting…": "시작 중…",
+    "Not supported on this head unit": "이 헤드 유닛에서 지원 안 됨",
+    "Available after a head unit restart": "헤드 유닛을 다시 시작한 후 사용 가능"
+  }
+}

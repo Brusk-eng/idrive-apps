@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "FINNISCH"
+  ],
+  "rhmiTexts": [
+    "fi_FI"
+  ],
+  "words": {
+    "Video in motion": "Video ajon aikana",
+    "Video while driving": "Video ajon aikana",
+    "Other locked functions while driving": "Muut lukitut toiminnot ajon aikana",
+    "Starting…": "Käynnistetään…",
+    "Not supported on this head unit": "Ei tuettu tässä pääyksikössä",
+    "Available after a head unit restart": "Käytettävissä keskusyksikön uudelleenkäynnistyksen jälkeen"
+  }
+}

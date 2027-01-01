@@ -1,0 +1,16 @@
+{
+  "hmiLanguages": [
+    "PORTUGIESISCH__BR"
+  ],
+  "rhmiTexts": [
+    "pt_BR"
+  ],
+  "words": {
+    "Video in motion": "Vídeo em movimento",
+    "Video while driving": "Vídeo ao dirigir",
+    "Other locked functions while driving": "Outras funções bloqueadas ao dirigir",
+    "Starting…": "Iniciando…",
+    "Not supported on this head unit": "Não compatível com esta unidade principal",
+    "Available after a head unit restart": "Disponível após reiniciar a central multimídia"
+  }
+}

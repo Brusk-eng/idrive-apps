@@ -10,5 +10,13 @@
   "robertn_waze_cluster": {
     "title": "Zemljevidi na armaturi",
     "description": "Prikaže zemljevid CarPlay ali Android Auto na armaturi in po želji na HUD. Na podprtih avtomobilih se vklopi sam po namestitvi in ponovnem zagonu enote."
+  },
+  "video-in-motion": {
+    "title": "Video med vožnjo",
+    "description": "Deluje v ozadju za aplikacijo Video med vožnjo in se namesti skupaj z njo."
+  },
+  "robertn_video_in_motion": {
+    "title": "Video med vožnjo",
+    "description": "Sopotnikom omogoča gledanje videa med vožnjo. Druga možnost ohrani na voljo tudi druge funkcije, ki jih BMW zaklene."
   }
 }
