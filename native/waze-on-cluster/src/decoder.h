@@ -32,7 +32,8 @@
  * In display order a frame waits until as many frames as may come before it
  * (max_num_reorder_frames, else the level's DPB size) have been decoded. A
  * sequence of another size, or after one given up, starts in decoding order
- * again. The first B slice, and each change of the order, are logged.
+ * again, unless its SPS is the one B slices wait for. The first B slice, and
+ * each change of the order, are logged.
  *
  * Losses. Decoding starts at the first access unit that carries an SPS, with
  * its first IDR, intra or recovery point picture; anything before is
