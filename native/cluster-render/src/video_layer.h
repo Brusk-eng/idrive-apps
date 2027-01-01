@@ -345,6 +345,11 @@ private:
     uint32_t atlas_h_;
     crk::UploadPlanner planner_;   /* each update against shown_, and its quiet tiles */
     crk::UploadPlanner motion_;    /* new frames against the packed one */
+    /* With map_updates, a picture held up on its way here leaves the next
+     * ones their turns: a phone sends about as many a second as may go, and
+     * spacing_due_ms_ keeps them apart. Not while another client holds the
+     * rate (cap_fps), which is then the most. */
+    uint32_t behind() const { return p_.map_updates ? 2 : 0; }
     crk::FrameClock clock_;
 
     /* The newest frame, not yet written while front_pending_; shown_ is what
