@@ -176,13 +176,12 @@ class VideoInMotionApp extends OnlineApp {
 
     _press(name) {
         const now = Date.now();
-        if (now - (this._lastPress[name] || 0) < PRESS_DEDUPE_MS) {
-            return;
+        if (now - (this._lastPress[name] || 0) >= PRESS_DEDUPE_MS) {
+            this._lastPress[name] = now;
+            this._control.toggle(BOXES[name][0]);
         }
-        this._lastPress[name] = now;
-        // The HMI ticks the box itself; the tool's answer decides what it shows.
+        // The SDK ticks or unticks the box at every press; the tool's status decides what it shows.
         delete this._written[`${name}:eParam_RowSelected`];
-        this._control.toggle(BOXES[name][0]);
         this._render();
     }
 

@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Robert Nisipeanu
 // Stands in for the HMI: a class of the speed-lock service's name, its two
 // test-mode setters side by side in the vtable, one object on the heap.
-//   fake_hmi [--late | --none]   --late: the object is made on the line "make";
-//                                --none: no such class in use
+//   fake_hmi <mode> <process name>   mode --late: the object is made on the line "make"
 // Each input line is answered with "<others flag> <video flag>".
 #include <cstdio>
 #include <cstdlib>

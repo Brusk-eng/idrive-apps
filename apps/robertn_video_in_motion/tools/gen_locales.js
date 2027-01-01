@@ -2,8 +2,7 @@
 // Copyright (C) 2026 Robert Nisipeanu
 'use strict';
 /**
- * Writes the app's languages from locales/<code>.json (one file per
- * language; README.md, "Languages"):
+ * Writes the app's languages from locales/<code>.json, one file per language:
  *
  *   { "hmiLanguages": ["CHINESISCH_SIMPLE", "KANTONESISCH_SIMPLE"],
  *                                               the HMI's display languages it is for

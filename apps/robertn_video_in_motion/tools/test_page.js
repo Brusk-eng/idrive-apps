@@ -59,6 +59,8 @@ class Component extends EventEmitter {
         Object.assign(this, { id, type: d.type, enabled: true, visible: d.properties && d.properties.Visible ? d.properties.Visible.value === 1 : true });
         this.cells = {};
         if (d.type === 'label') this.setEnabled = undefined;    // the HMI greys no label
+        // the SDK's own CheckBox flips its tick at every press
+        if (d.type === 'checkBox') this.on('action', () => { this.cells.eParam_RowSelected = !this.cells.eParam_RowSelected; });
     }
     getId() { return this.id; }
     setValue(row, cell, value) { assert.strictEqual(row, 0); this.cells[cell] = value; return Promise.resolve(); }
@@ -126,17 +128,29 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     assert.deepStrictEqual([video.enabled, others.enabled], [true, true]);
     assert.deepStrictEqual([video.cells.Text, others.cells.Text], ['Video while driving', 'Other locked functions while driving']);
 
-    // one press, delivered as the component's action and as the raw event
-    others.emit('action', {});
-    rhmi.emit('userEvent', { eventType: 'ACTION', sourceId: others.getId() });
+    // one press, delivered as the raw event and as the component's action
+    const press = (box) => {
+        rhmi.emit('userEvent', { eventType: 'ACTION', sourceId: box.getId() });
+        box.emit('action', {});
+    };
+    const settled = () => new Promise((r) => setTimeout(r, 50));
+    press(others);
     await until('the other locks are ticked', () => ticks()[1] === true);
+    await settled();
     assert.deepStrictEqual(tool.got, [{ cmd: 'set', others: 1 }]);
 
-    // a refused choice: the HMI ticked the box itself, the answer unticks it
+    // a second press too soon after it changes neither the lock nor the tick
+    press(others);
+    await settled();
+    assert.strictEqual(tool.got.length, 1);
+    assert.deepStrictEqual(ticks(), [true, true]);
+
+    // a refused choice leaves the box as it was
     tool.refuse = true;
-    video.cells.eParam_RowSelected = false;
-    video.emit('action', {});
-    await until('the refused box is ticked again', () => ticks()[0] === true);
+    press(video);
+    await settled();
+    assert.strictEqual(tool.got.length, 2);
+    assert.deepStrictEqual(ticks(), [true, true]);
     tool.refuse = false;
 
     language('DEUTSCH');

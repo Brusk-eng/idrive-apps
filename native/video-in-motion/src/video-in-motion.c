@@ -317,7 +317,7 @@ static int listen_socket(void) {
     int ok = fd >= 0 && bind(fd, (struct sockaddr *)&a, sizeof a) == 0;
     umask(old);
     struct group *g = getgrnam(APP_GROUP);
-    if (ok && g && chown(sock_path, (uid_t)-1, g->gr_gid) != 0) say("socket: group %s: %s", APP_GROUP, strerror(errno));
+    if (ok && g && lchown(sock_path, (uid_t)-1, g->gr_gid) != 0) say("socket: group %s: %s", APP_GROUP, strerror(errno));
     if (!ok || listen(fd, MAX_CLIENTS) != 0) {
         if (fd >= 0) close(fd);
         return -1;
