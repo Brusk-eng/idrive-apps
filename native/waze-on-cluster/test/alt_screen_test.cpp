@@ -70,7 +70,15 @@ int main()
     table_is(row6("178F", "01", 13002));
     ok("  accepted, no counter changed: connected", alt.read() == AltScreen::Connected);
     table_is("");
-    counters(4, 5);
+    int stands = 0;
+    while (stands < 100 && alt.read() == AltScreen::Connected)
+        stands++;
+    ok("  ended with no counter changed: seen within ten reads", stands == AltScreen::kStands - 1);
+    table_is(row6("178F", "01", 13002));
+    counters(5, 6);
+    ok("  made again: connected", alt.read() == AltScreen::Connected);
+    table_is("");
+    counters(5, 5);
     ok("  ended: absent", alt.read() == AltScreen::Absent);
     unlink(a.c_str());
     counters(4, 4);

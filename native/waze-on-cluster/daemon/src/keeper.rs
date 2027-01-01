@@ -67,7 +67,7 @@ use regex::{Regex, RegexSet};
 
 use crate::evloop::{ExecOpts, Lp};
 use crate::json::{js_number, Json};
-use crate::sampler::{Roots, Sampler, ENUM_MS};
+use crate::sampler::{Roots, Sampler};
 use crate::sys::*;
 
 const FILES: usize = 10;
@@ -967,8 +967,6 @@ pub struct K {
     last_keep: f64,
     sampler: LoadSampler,
     samples: Sampler,
-    /// when the last sample was taken (ms)
-    sampled: f64,
     sample_ring: Ring,
 }
 
@@ -1256,11 +1254,10 @@ fn load_tick(k: &mut K, lp: &mut Lp<K>) {
 
 fn sample_tick(k: &mut K, lp: &mut Lp<K>) {
     let (now, ms) = (mono_ms(), k.cfg.sample_ms);
-    if k.samples.quiet() && now < k.sampled + ENUM_MS && !k.samples.stirs() {
+    if k.samples.quiet(now) && !k.samples.stirs() {
         lp.after(ms, sample_tick);
         return;
     }
-    k.sampled = now;
     let lines = k.samples.tick(now, wall_ms());
     let bytes: Vec<Vec<u8>> = lines.into_iter().map(|l| format!("{}\n", l).into_bytes()).collect();
     if let Err(e) = k.sample_ring.append(&bytes) {
@@ -1322,7 +1319,6 @@ pub fn main() -> ! {
         last_keep: f64::NEG_INFINITY,
         sampler: LoadSampler { proc, state: env("WOC_DEPLOY_STATE", "/var/opt/mgu-deploy/state.json"), prev: None },
         samples: Sampler::new(Roots::from_env()),
-        sampled: f64::NEG_INFINITY,
     };
     let mut lp: Lp<K> = Lp::new();
     if let Err(e) = k.ring.trim() {

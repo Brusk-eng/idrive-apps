@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Robert Nisipeanu
-//! The sampler of the journal keeper (keeper.rs): once a second, one line of
-//! what changed in that second, for lining CarPlay's and Android Auto's audio
+//! The sampler of the journal keeper (keeper.rs): a line of what
+//! changed since the last, for lining CarPlay's and Android Auto's audio
 //! glitches up with the cluster stream, the Wi-Fi and the CPU. The keeper
 //! appends its lines to samples.log in RAM (keeper.rs SAMPLE_FILES); they go
 //! nowhere else. Every value is read from procfs, sysfs or a file the tools
@@ -440,9 +440,10 @@ impl Sampler {
         }
     }
 
-    /// Nobody is connected and nothing streams: no need of a line a second.
-    pub fn quiet(&self) -> bool {
-        !self.streamed && SESSIONS.iter().all(|s| !self.sessions.get(s).is_some_and(|t| t.ends_with("sockets)")))
+    /// Nobody is connected and nothing streams: no need of a line before the
+    /// next look for processes and connections.
+    pub fn quiet(&self, now_mono: f64) -> bool {
+        now_mono < self.next_enum && !self.streamed && SESSIONS.iter().all(|s| !self.sessions.get(s).is_some_and(|t| t.ends_with("sockets)")))
     }
 
     /// The render or cluster-render wrote its counts since the last line.
@@ -1044,16 +1045,16 @@ mod tests {
         probe(100, 1000);
         let mut s = Sampler::new(t.roots());
         s.tick(0.0, 0.0);
-        assert!(s.quiet() && !s.stirs());
+        assert!(s.quiet(9999.0) && !s.quiet(10000.0) && !s.stirs());
         probe(130, 2000);
         assert!(s.stirs());
         s.tick(1000.0, 1000.0);
-        assert!(!s.quiet() && !s.stirs(), "packets came");
+        assert!(!s.quiet(2000.0) && !s.stirs(), "packets came");
         s.tick(2000.0, 2000.0);
-        assert!(s.quiet(), "none since");
+        assert!(s.quiet(3000.0), "none since");
         t.put("proc/net/tcp", "h\n 0: 012BA8C0:1B58 022BA8C0:C350 01 00000000:00000000 00:00000000 00000000 13002 0 1 1\n");
         s.tick(12000.0, 12000.0);
-        assert!(!s.quiet(), "a phone is connected");
+        assert!(!s.quiet(13000.0), "a phone is connected");
     }
 
     #[test]

@@ -287,7 +287,7 @@ void VideoLayer::look()
 
 bool VideoLayer::rests(int64_t now_ms)
 {
-    if (rested_ < 2 || !slot_.pic || p_.always_packed || blocks_shown_ || buffer_stale_ || first_ || refined_rows_ ||
+    if (rested_ < 2 || !slot_.pic || p_.always_packed || blocks_shown_ || buffer_stale_ || refined_rows_ ||
         !opaque_ || hiding_ || held_n_ || shown_.size() != atlas_bytes_)
         return false;
     const StageTimes::Mark m = step_start();
@@ -894,7 +894,7 @@ Stage VideoLayer::stage_write(int64_t now_ms, bool paced)
     if (!keep_slot_)
         take_slot();
     if (front_pending_ && !repeated_) {
-        if (paced && !uncovering() && rests(now_ms))
+        if (rests(now_ms))
             return Stage::Idle;
         look();
     }

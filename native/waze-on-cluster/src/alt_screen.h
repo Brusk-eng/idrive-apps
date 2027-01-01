@@ -36,7 +36,10 @@ public:
               std::vector<std::string> tables = {"/proc/net/tcp6", "/proc/net/tcp"}, std::string counters = "");
     /* For each read of a table the kernel goes through its whole hash of
      * connections. counters (/proc/net/snmp; "": none) says whether any was
-     * made or ended since the last read: if not, that one's answer stands. */
+     * made or ended since the last read: if not, that one's answer stands,
+     * for kStands reads at most: one ended as another was made can leave them
+     * as they were. */
+    static const int kStands = 10;
     State read();
 
 private:
@@ -47,6 +50,7 @@ private:
      * read, or a connection on the port is another's, as one is (uid 0)
      * until carplay has accepted it. */
     bool again_ = false;
+    int stood_ = 0;   /* reads since the last look */
     uint16_t port_;
     uint32_t uid_;
     std::vector<std::string> tables_;

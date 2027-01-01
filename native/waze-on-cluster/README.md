@@ -782,7 +782,7 @@ and reporting a problem"), or run as root on the unit
 `sh /var/opt/waze-on-cluster/current/collect-logs.sh [-o <folder>]`: it
 writes `woc-logs-<UTC date and time>.tar.gz` into the folder (`/tmp` by
 default) and prints its path. The archive holds both tools' logs, the kept
-journal, the samples of each second (`samples.log`), patchd's CarPlay and
+journal, the journal keeper's samples (`samples.log`), patchd's CarPlay and
 DLT lines and the DLT capture's own log (`patchd-logs.json`), every
 process with its CPU over 3 s, memory, app or service and command line
 (`processes.txt`), the status files, the patchers' state and the head unit's restart records.

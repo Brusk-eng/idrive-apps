@@ -103,8 +103,10 @@ AltScreen::State AltScreen::read()
 {
     /* Before the tables: what changes meanwhile shows the next time. */
     const std::string now = tcp_changes(counters_);
-    if (now.empty() || now != seen_ || again_)
+    if (now.empty() || now != seen_ || again_ || ++stood_ >= kStands) {
         last_ = look();
+        stood_ = 0;
+    }
     seen_ = now;
     return last_;
 }
