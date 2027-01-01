@@ -521,32 +521,41 @@ protected:
 static void test_gpu_fails()
 {
     const std::shared_ptr<TileGpu> whole = gpu;
-    for (const bool always : {false, true}) {
-        bool stays = true, told = true;
-        for (int at = 0; at < 4; at++) {
-            const auto g = std::make_shared<Failing>();
-            std::string why;
-            while (g->state(W, H, &why) == TileGpu::State::Starting)
-                usleep(2000);
-            gpu = g;
-            Play p(3500 * 1024, always);
-            give(p.layer, map_picture(W, H, 0), p.now);
-            p.attach(&p.g);
-            for (int i = 1; i < 12; i++) {
-                give(p.layer, map_picture(W, H, i % 5), p.now);
+    for (const bool always : {false, true})
+        /* After that many pictures: the first tiles of a movement, whose price
+         * is looked for, and a movement under way, compared and coded in one
+         * turn. */
+        for (const int moved : {1, 12}) {
+            bool stays = true;
+            int turns = 0;
+            for (int at = 0; at < 5; at++) {
+                const auto g = std::make_shared<Failing>();
+                std::string why;
+                while (g->state(W, H, &why) == TileGpu::State::Starting)
+                    usleep(2000);
+                gpu = g;
+                Play p(3500 * 1024, always);
+                give(p.layer, map_picture(W, H, 0), p.now);
+                p.attach(&p.g);
                 p.run(34, &p.g);
+                for (int i = 1; i < moved; i++) {
+                    give(p.layer, map_picture(W, H, i % 5), p.now);
+                    p.run(34, &p.g);
+                }
+                const Bytes before = Play::rgb(&p.g);
+                g->left = at;
+                give(p.layer, map_picture(W, H, 7), p.now);
+                p.run(34, &p.g);
+                turns += g->failed();
+                p.g.flush(1);
+                stays = stays && (!g->failed() || Play::rgb(&p.g) == before);
+                p.layer.detach(false);
             }
-            const Bytes before = Play::rgb(&p.g);
-            g->left = at;
-            give(p.layer, map_picture(W, H, 7), p.now);
-            p.run(34, &p.g);
-            told = told && g->failed() == (at < 2);
-            p.g.flush(1);
-            stays = stays && (!g->failed() || Play::rgb(&p.g) == before);
-            p.layer.detach(false);
+            char b[160];
+            std::snprintf(b, sizeof b, "%s%s: the GPU fails in any of its %d turns: the picture before stays",
+                          always ? "always_packed, " : "", moved == 1 ? "a movement starts" : "a map moves", turns);
+            ok(b, stays && (moved == 1 ? turns > 1 : turns == 1));
         }
-        ok(always ? "always_packed: the GPU fails in a write: the picture before it stays" : "the GPU fails in a write: the picture before it stays", stays && told);
-    }
     gpu = whole;
 }
 

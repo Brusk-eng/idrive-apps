@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.11.16
+
+On iDrive 7, a moving map takes less of the head unit's processor.
+
 ## 0.11.15
 
 A moving map keeps up with the phone's 30 pictures a second: one that comes a
