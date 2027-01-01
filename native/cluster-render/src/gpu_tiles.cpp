@@ -28,8 +28,9 @@ const U kStorage = 0x90D2, kTexture2D = 0x0DE1, kTexture0 = 0x84C0, kRgba = 0x19
         kDynamicCopy = 0x88EA, kDynamicRead = 0x88E9, kDynamicDraw = 0x88E8, kMapRead = 1,
         kStorageBarrier = 0x2000, kBufferBarrier = 0x200;
 const char *const kDevice = "/dev/dri/renderD128";
-/* The passes' buffers, by their bindings in the shaders. */
-enum { kQuarters, kCounts, kOut, kLists, kMarks };
+/* The passes' buffers, by their bindings in the shaders; kPixels is read()'s
+ * in kOut's place. */
+enum { kQuarters, kCounts, kOut, kLists, kMarks, kPixels, kBuffers };
 /* bytes[] and what follows it in the shaders. */
 const int kSteps = 12;
 struct Counts {
@@ -213,7 +214,7 @@ TileGpu::~TileGpu()
     if (loader_.joinable())
         loader_.join();
     if (current_)
-        gl_->DeleteBuffers(5, buffer_);
+        gl_->DeleteBuffers(kBuffers, buffer_);
 }
 
 void TileGpu::start(uint32_t w, uint32_t h)
@@ -314,7 +315,7 @@ bool TileGpu::current()
         return true;
     if (!gl_->make_current(gl_->display, nullptr, nullptr, gl_->context))
         return fail("its context was refused");
-    gl_->GenBuffers(5, buffer_);
+    gl_->GenBuffers(kBuffers, buffer_);
     return current_ = true;
 }
 
@@ -414,16 +415,18 @@ std::shared_ptr<GpuPicture> TileGpu::upload(const uint8_t *atlas, uint32_t w, ui
     return p;
 }
 
-bool TileGpu::reserve(unsigned k, size_t bytes, unsigned usage)
+/* Reading any of a buffer, the kernel flushes all of it from the CPU's cache:
+ * one much larger than its need is made again. */
+void TileGpu::reserve(unsigned k, size_t bytes, unsigned usage)
 {
     GlApi &g = *gl_;
     g.BindBuffer(kStorage, buffer_[k]);
-    if (size_[k] < bytes) {
-        g.BufferData(kStorage, (long)bytes, nullptr, usage);
-        size_[k] = bytes;
+    const size_t pages = (bytes + 0xfff) & ~(size_t)0xfff;
+    if (size_[k] < bytes || size_[k] > 2 * pages) {
+        size_[k] = pages;
+        g.BufferData(kStorage, (long)size_[k], nullptr, usage);
     }
-    g.BindBufferBase(kStorage, k, buffer_[k]);
-    return true;
+    g.BindBufferBase(kStorage, k == kPixels ? (unsigned)kOut : k, buffer_[k]);
 }
 
 bool TileGpu::get(unsigned k, size_t bytes, void *out)
@@ -475,13 +478,13 @@ bool TileGpu::read(const GpuPicture &p, uint8_t *atlas)
         return false;
     GlApi &g = *gl_;
     const size_t bytes = (size_t)p.w_ * p.h_ * 3 / 2;
-    reserve(kOut, bytes, kDynamicRead);
+    reserve(kPixels, bytes, kDynamicRead);
     use(programs_[padded(p.w_, p.h_)].read, p, nullptr);
     g.DispatchCompute((p.w_ / 4 + 7) / 8, (p.h_ * 3 / 2 + 1) / 2, 1);
     g.MemoryBarrier(kBufferBarrier);
     if (!wait())
         return false;
-    g.BindBuffer(kStorage, buffer_[kOut]);
+    g.BindBuffer(kStorage, buffer_[kPixels]);
     const uint8_t *px = (const uint8_t *)g.MapBufferRange(kStorage, 0, (long)bytes, kMapRead);
     if (!px)
         return fail("a picture could not be read");
@@ -525,7 +528,7 @@ bool TileGpu::code(const GpuPicture &p, const std::vector<uint32_t> &marks, size
     limit = std::min(limit, crk::tile_data_max(p.w_, p.h_)) / 4 * 4;
     reserve(kQuarters, (size_t)tiles * 4 * 48, kDynamicCopy);
     reserve(kLists, (size_t)tiles * 4 * 8 * 8, kDynamicCopy);
-    reserve(kOut, tiles * 4 + crk::tile_data_max(p.w_, p.h_), kDynamicRead);
+    reserve(kOut, tiles * 4 + limit, kDynamicRead);
     reserve(kMarks, 2 * marks.size() * 4, kDynamicDraw);
     g.BufferSubData(kStorage, 0, (long)marks.size() * 4, marks.data());
     Counts c;

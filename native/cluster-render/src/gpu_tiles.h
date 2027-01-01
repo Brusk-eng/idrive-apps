@@ -122,7 +122,7 @@ private:
     void storage(GpuPicture *p);
     /* Waits for what was submitted. */
     bool wait();
-    bool reserve(unsigned k, size_t bytes, unsigned usage);
+    void reserve(unsigned k, size_t bytes, unsigned usage);
     bool get(unsigned k, size_t bytes, void *out);
     void use(unsigned program, const GpuPicture &p, const GpuPicture *was);
 
@@ -134,8 +134,8 @@ private:
     std::thread loader_;
     bool failed_ = false, current_ = false;
     Stats stats_;
-    unsigned buffer_[5] = {0, 0, 0, 0, 0};
-    size_t size_[5] = {0, 0, 0, 0, 0};
+    unsigned buffer_[6] = {0, 0, 0, 0, 0, 0};
+    size_t size_[6] = {0, 0, 0, 0, 0, 0};
     std::vector<uint32_t> out_, sent_;
     std::vector<uint8_t> nv12_;
 };
