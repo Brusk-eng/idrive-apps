@@ -529,7 +529,7 @@ impl Sampler {
         self.session();
     }
 
-    /// A process's threads: schedstat each second, stat (name and
+    /// A process's threads: schedstat with each sample, stat (name and
     /// scheduling) for a new thread and when sched is set. Returns the
     /// process's (CPU µs, wait µs) and its threads' that moved; Some(None)
     /// when its threads cannot be read (the reason said once), None when it
