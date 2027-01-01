@@ -98,7 +98,7 @@ all: test
 # others in parts take one's name.
 OCC_PART_IDS = 0 1 2 3 4 5 6 7
 IDLE_PARTS = alone clients session
-TILE_PARTS = store motion pictures slots compositor
+TILE_PARTS = store motion clock pictures slots compositor
 GPU_PARTS = coder padded
 GPU_LAYER_PARTS = motion pan held again leftovers forth failures fails sparse noise levels
 KIT_RUNS = $(patsubst $(H)/%_test,run-%,$(KIT_TESTS))

@@ -167,7 +167,7 @@ VideoLayer::VideoLayer(uint32_t id, int target, uint64_t seq, crk::UploadPacer &
     planner_.round(loose_bits());
     if (p_.always_packed && !tiles_)
         packed_.resize(crk::block_bytes(p_.w, p_.h));
-    clock_.configure(p_.fps);
+    clock_.configure(p_.fps, behind());
     clock_.reset(now_ms);
 }
 
@@ -175,7 +175,7 @@ void VideoLayer::cap_fps(uint32_t cap, int64_t now_ms)
 {
     const uint32_t fps = cap && (p_.fps == 0 || p_.fps > cap) ? cap : p_.fps;
     if (fps != clock_.fps())
-        clock_.retime(fps, now_ms);
+        clock_.retime(fps, now_ms, fps == p_.fps ? behind() : 0);
 }
 
 const char *VideoLayer::size_error(uint32_t w, uint32_t h)

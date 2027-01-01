@@ -781,7 +781,7 @@ struct Rig {
     SlotManager slots{&port, nullptr};
     std::unique_ptr<Compositor> comp;
     int64_t now = 50000;
-    Rig(bool tiles, const char *reject, uint32_t videos = 2)
+    Rig(bool tiles, const char *reject, uint32_t videos = 2, uint64_t budget = 3000 * 1024)
     {
         TargetSpec s;
         s.name = "panel";
@@ -791,8 +791,8 @@ struct Rig {
         s.height = 720;
         slots.add(s);
         GovernorConfig gc;
-        gc.max_bps = 3000 * 1024;
-        gc.floor_bps = 2000 * 1024;
+        gc.max_bps = budget;
+        gc.floor_bps = budget * 2 / 3;
         CompositorLimits lim;
         lim.videos = videos;
         gpu.reject = reject;
@@ -803,13 +803,17 @@ struct Rig {
         if (!comp->init(&err))
             ok(err.c_str(), false);
     }
+    void turn()
+    {
+        comp->arrange(now);
+        slots.tick(now);
+        comp->render(now);
+    }
     void run(int ms)
     {
         while (ms-- > 0) {
             now++;
-            comp->arrange(now);
-            slots.tick(now);
-            comp->render(now);
+            turn();
         }
     }
     uint32_t video(uint32_t w, uint32_t h, int32_t x, int32_t y)
@@ -831,6 +835,70 @@ struct Rig {
         static_cast<VideoLayer *>(comp->layer(1, id))->offer(atlas.data(), now);
     }
 };
+
+/* A phone's map at 30 a second through a layer of 30, as the service's loop
+ * turns: on a new picture or when the compositor asked to be woken, each turn
+ * taking 1 to 3 ms. The pictures come some ms before the clock's
+ * deadlines or after them, one in held_up another 20 to 45 ms late, by a clock
+ * off by ppm. Every one is shown, soon, within the budget. */
+static void test_every_picture(const char *name, int held_up, int ppm)
+{
+    const uint32_t w = 320, h = 160;
+    const int64_t rate = 530 * 1024;   /* as a 1088x480 map at 3500 KB/s: over three fair pictures a turn */
+    const int pictures = 900;
+    std::vector<Bytes> frames;
+    for (int i = 0; i < 5; i++)
+        frames.push_back(map_picture(w, h, i));
+    uint32_t seed = 7;
+    auto random = [&seed](int n) {
+        seed = seed * 1103515245u + 12345u;
+        return (int)((seed >> 16) % (unsigned)n);
+    };
+    std::vector<int64_t> at;
+    for (int64_t k = 0; k < pictures; k++) {
+        int64_t t = 94 + k * 100000 * (1000000 - ppm) / 1000000 / 3000 + random(9);
+        if (held_up && random(held_up) == 0)
+            t += 20 + random(26);
+        at.push_back(at.empty() ? t : std::max(t, at.back() + 4));
+    }
+
+    Rig r(true, "", 2, (uint64_t)rate);
+    const int64_t start = r.now;
+    const uint32_t id = r.video(w, h, 0, 0);
+    const VideoLayer &l = *static_cast<VideoLayer *>(r.comp->layer(1, id));
+    r.offer(id, frames[0]);
+    r.run(1);
+    r.slots.on_shown(0x01000400, r.now);
+    for (int64_t &t : at)
+        t += r.now;
+    size_t next = 0;
+    int shown = 0;
+    int64_t wake = r.now, waited = 0, waited_last = 0;
+    while (r.now < at.back() + 30) {
+        const bool came = next < at.size() && at[next] <= r.now;
+        for (; next < at.size() && at[next] <= r.now; next++)
+            r.offer(id, frames[(next + 1) % frames.size()]);
+        int turn = 1;
+        if (came || r.now >= wake) {
+            const uint64_t before = l.write_stats().frames;
+            r.turn();
+            if (next && l.write_stats().frames != before) {
+                shown++;
+                waited += r.now - at[next - 1];
+                waited_last += next > at.size() * 9 / 10 ? r.now - at[next - 1] : 0;
+            }
+            turn += random(3);
+            const int64_t in = r.comp->wake_in_ms(r.now + turn);
+            wake = r.now + turn + (in > 0 ? std::min<int64_t>(in, 33) : 33);
+        }
+        r.now += turn;
+    }
+    char b[200];
+    std::snprintf(b, sizeof b, "%s: %d of %d pictures shown, %.1f ms after they came, %.1f at the end", name, shown,
+                  pictures, (double)waited / shown, (double)waited_last / (pictures / 10.0));
+    ok(b, shown == pictures && waited < 3 * shown && waited_last < 3 * pictures / 10 &&
+              (int64_t)r.gpu.live["panel"]->flushed_bytes <= rate * (r.now - start) / 1000 + rate / 4 + (int64_t)w * h * 3 / 2);
+}
 
 static void test_compositor()
 {
@@ -944,7 +1012,8 @@ static void test_compositor()
     ok("two videos in one canvas: tiles, each its own part", parts == 2);
 }
 
-/* store, motion, pictures, slots or compositor: that part alone; none: all. */
+/* store, motion, clock, pictures, slots or compositor: that part alone; none:
+ * all. */
 int main(int argc, char **argv)
 {
     const std::string part = argc > 1 ? argv[1] : "";
@@ -957,6 +1026,13 @@ int main(int argc, char **argv)
     if (runs("motion")) {
         test_motion();
         test_pan();
+    }
+    if (runs("clock")) {
+        test_every_picture("a phone at 30 a second", 0, 0);
+        test_every_picture("its clock a little fast", 0, 300);
+        test_every_picture("a picture held up now and then", 25, 0);
+        test_every_picture("both", 25, 300);
+        test_every_picture("held up, its clock a little slow", 25, -300);
     }
     if (runs("pictures")) {
         test_held();

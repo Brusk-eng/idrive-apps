@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-No changes on the head unit: a stopped build ends.
+A moving map keeps up with the phone's 30 pictures a second: one that comes a
+little early or late is shown too. Update Cluster renderer too.
 
 ## 0.21.14
 
