@@ -45,6 +45,7 @@ JOBS    ?= $(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 
 # The unit's toolchain ABI (docker/Dockerfile), tagged with the Dockerfile's
 # checksum: built when no image has that tag.
+# --init: make as a container's first process ignores the signal it ends itself with, and a stopped build runs on forever.
 IMAGE   := cluster-render-build:$(shell cksum < docker/Dockerfile | cut -d' ' -f1)
 DOCKER_IMAGE = docker image inspect $(IMAGE) >/dev/null 2>&1 || docker build --progress=plain --platform linux/amd64 -t $(IMAGE) docker
 
@@ -155,7 +156,7 @@ UNIT_CV_PRELOAD = /usr/local/lib/libunit_cv_monotonic.so
 
 test-x86:
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
 		make -s BUILD=$(BUILD)/x86 CXX=g++ TILES_CXX="$(UNIT_TILES_CXX)" JOBS=$(JOBS) CXXFLAGS="$(CXXFLAGS) -msse4.2 -mpopcnt -mtune=intel" test-x86-in-docker
 
 test-x86-in-docker:
@@ -166,7 +167,7 @@ test-x86-in-docker:
 
 test-kit-x86:
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
 		make -s BUILD=$(BUILD)/x86 CXX=g++ TILES_CXX="$(UNIT_TILES_CXX)" JOBS=$(JOBS) CXXFLAGS="$(CXXFLAGS) -msse4.2 -mpopcnt -mtune=intel" test-kit-x86-in-docker
 
 test-kit-x86-in-docker:
@@ -289,7 +290,7 @@ image:
 
 target:
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" -w /w/cluster-render $(IMAGE) \
 		make -s -j$(JOBS) BUILD=$(BUILD) target-in-docker
 
 target-in-docker: $(T)/cluster-render $(T)/cluster-render-idrive7 $(T)/cluster-render-idrive8 \
@@ -386,7 +387,7 @@ $(T)/cluster-render-idrive8: $(SHARED_OBJ) $(addprefix $(T)/idrive8/,$(UNIT8_SRC
 test-ramses:
 	@test -n "$(ROOTFS)" || { echo "set ROOTFS to a copy of the unit's root filesystem"; exit 2; }
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" \
 		-v "$(ROOTFS):/rootfs:ro" -w /w/cluster-render $(IMAGE) \
 		sh -c 'make -s BUILD=$(BUILD) $(T)/ramses_check && \
 		/rootfs/lib/ld-linux-x86-64.so.2 --library-path /rootfs/lib:/rootfs/usr/lib $(T)/ramses_check \
@@ -406,9 +407,9 @@ $(T)/ramses_check: test/ramses_check.cpp test/test_ok.h test/test_dir.h test/fak
 test-dlt:
 	@test -n "$(ROOTFS)" || { echo "set ROOTFS to a copy of the unit's root filesystem"; exit 2; }
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" \
 		-w /w/cluster-render $(IMAGE) make -s BUILD=$(BUILD) $(T)/dlt_check $(T)/dlt_check_plain
-	docker run --rm --platform linux/amd64 --network none -v "$(CURDIR):/w/cluster-render:ro" \
+	docker run --rm --init --platform linux/amd64 --network none -v "$(CURDIR):/w/cluster-render:ro" \
 		-v "$(ROOTFS):/rootfs:ro" -w /w/cluster-render $(IMAGE) python3 test/dlt_check.py $(T)
 
 DLT_CHECK = test/dlt_check.cpp src/ramses_console.cpp src/log.cpp
@@ -425,7 +426,7 @@ $(T)/dlt_check_plain: $(DLT_CHECK) src/ramses_console.h test/dlt_check.list $(T)
 test-ramses27:
 	@test -n "$(ROOTFS)" || { echo "set ROOTFS to a copy of an iDrive 8 unit's root filesystem"; exit 2; }
 	$(DOCKER_IMAGE)
-	docker run --rm --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" \
+	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w/cluster-render" \
 		-v "$(ROOTFS):/rootfs:ro" -w /w/cluster-render $(IMAGE) \
 		sh -c 'make -s BUILD=$(BUILD) $(T)/ramses_check27 && \
 		/rootfs/lib/ld-linux-x86-64.so.2 --library-path /rootfs/lib:/rootfs/usr/lib $(T)/ramses_check27 \
