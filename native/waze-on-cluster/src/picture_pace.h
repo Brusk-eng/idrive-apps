@@ -3,8 +3,8 @@
 /* Which decoded frames get a picture, at most picture_fps a second.
  *
  * Every frame is decoded, since the next ones refer to it, but a picture
- * (VPP, its copy to system memory, the packing and the hand-off,
- * decoder_msdk.h) is what costs the head unit's CPU, and a moving map
+ * (scaling, its copy for the CPU, the packing and the hand-off,
+ * decoder.h) is what costs the head unit's CPU, and a moving map
  * changes nearly every picture. The cluster takes at most target_fps
  * updates a second (map_feed.h), so with a phone sending 30 frames a second
  * and target_fps 15, half the pictures are made for nothing.

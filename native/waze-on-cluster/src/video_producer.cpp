@@ -185,13 +185,13 @@ std::string VideoProducer::probe_report() const
         std::lock_guard<std::mutex> lock(frame_mutex_);
         char line[512];
         std::snprintf(line, sizeof line,
-                      "vpp: %lld us a picture (max %lld) waiting for VPP, the copy to system memory included, "
+                      "vpp: %lld us a picture (max %lld) waiting for the GPU to decode and scale it and copy it for the CPU, "
                       "and for its decode unless src_crop's check waited for it\n"
                       "packing: %u bits a level, %lld us a picture (max %lld) to compare with the last and pack; "
                       "%llu pictures the same as the last, not packed\n"
                       "backlog: the oldest packet waiting %lld ms, the longest wait %lld ms; %llu frames decoded "
                       "without a picture to catch up%s\n",
-                      (long long)snap.vpp_us.mean(), (long long)snap.vpp_us.max, cfg_.tex_level_bits,
+                      (long long)snap.wait_us.mean(), (long long)snap.wait_us.max, cfg_.tex_level_bits,
                       (long long)snap.pack_us.mean(), (long long)snap.pack_us.max,
                       (unsigned long long)same_total_,
                       (long long)(queue_.oldest_wait_us() / 1000), (long long)(backlog_.max_wait_us() / 1000),
@@ -247,7 +247,7 @@ void VideoProducer::publish_probe(bool force, bool wake_decode, int64_t now_ms)
     if (largest > probe_largest_au_)
         probe_largest_au_ = largest;
     probe_snap_.pack_us = decoder_.pack_us();
-    probe_snap_.vpp_us = decoder_.vpp_us();
+    probe_snap_.wait_us = decoder_.wait_us();
     probe_snap_.decoder_up = decoder_up_;
     probe_snap_.decoding = decoding_;
     probe_snap_.display_order = disp;
@@ -533,9 +533,7 @@ void VideoProducer::on_nal(const uint8_t *data, size_t len, bool end_of_au)
 
 bool VideoProducer::start_decoder(std::string *err)
 {
-    if (cfg_.gpu_pictures)
-        decoder_.allow_pictures();
-    if (!decoder_.init(cfg_.drm_device.c_str(), cfg_.tex_width, cfg_.tex_height, cfg_.tex_level_bits, cfg_.gpu_copy, err,
+    if (!decoder_.init(cfg_.drm_device.c_str(), cfg_.tex_width, cfg_.tex_height, cfg_.tex_level_bits, err,
                        cfg_.src_crop)) {
         std::lock_guard<std::mutex> flock(frame_mutex_);
         last_err_ = *err;
@@ -567,11 +565,11 @@ void VideoProducer::decode(const uint8_t *data, size_t len, bool end_of_au, bool
     au_arrival_ms_ = raw_nal && au_last_us_ >= 0 ? au_last_us_ / 1000 : now_ms;
     const bool ok = raw_nal ? decoder_.feed_nal(data, len, sink, &derr, end_of_au, picture)
                             : decoder_.feed(data, len, sink, &derr, end_of_au, picture);
-    if (gpu_wanted_.load()) {   /* one this call made */
+    {   /* what this call made */
         std::lock_guard<std::mutex> flock(frame_mutex_);
         set_ = decoder_.pictures();
         if (failure_.empty())
-            failure_ = decoder_.pictures_error();
+            failure_ = decoder_.failure();
     }
     const bool decoding = decoder_.decoding();
     if (ok && decoding == decoding_)
@@ -746,7 +744,7 @@ void VideoProducer::pass_pictures(int64_t now_ms)
         set_ = set;
         use = use_;
         if (failure_.empty())
-            failure_ = decoder_.pictures_error();
+            failure_ = decoder_.failure();
     }
     const bool on = gpu_wanted_.load() && set && use == set && shows;
     decoder_.use_pictures(on ? set : nullptr);

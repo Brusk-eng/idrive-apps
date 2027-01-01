@@ -96,59 +96,6 @@ inline bool crop_picture(const SourceCrop &c, T *x, T *y, T *w, T *h)
     return true;
 }
 
-/* Whether a converter set up for an input rect of iw x ih must be set up
- * again for a picture of pw x ph: its rect after crop_picture differs. */
-inline bool rect_needs_reset(const SourceCrop &c, uint32_t iw, uint32_t ih, uint32_t pw, uint32_t ph)
-{
-    uint32_t x = 0, y = 0;
-    crop_picture(c, &x, &y, &pw, &ph);
-    return pw != iw || ph != ih;
-}
-
-/* Whether the pictures of a sequence of sw x sh need the per-picture
- * decision (crop_picture, rect_needs_reset) under a converter set up for an
- * input rect of iw x ih: the crop applies to the sequence, or the sequence
- * needs another rect. An unknown sequence (0 x 0) does. */
-inline bool sequence_needs_check(const SourceCrop &c, uint32_t iw, uint32_t ih, uint32_t sw, uint32_t sh)
-{
-    return c.enabled() && (c.applies(sw, sh) || rect_needs_reset(c, iw, ih, sw, sh));
-}
-
-/* Whether a picture restarts the decoder at its sequence for its VPP input
- * rect. After a rect restart, pictures that still need another rect are
- * converted with VPP as it is set up, with one warning, until one fits it:
- * a stream whose pictures never fit their sequence's rect keeps its map
- * instead of restarting at every access unit, and a later size change
- * (Android Auto, CarPlay, Android Auto) still restarts. */
-class RectRestarts {
-public:
-    void started(bool by_rect_restart)
-    {
-        exempt_ = by_rect_restart;
-        warned_ = false;
-    }
-    /* needs_other: the picture's rect differs from VPP's (rect_needs_reset). */
-    bool restart(bool needs_other)
-    {
-        if (!needs_other)
-            exempt_ = false;
-        return needs_other && !exempt_;
-    }
-    /* What restart(needs_other) would return, without counting the picture. */
-    bool would_restart(bool needs_other) const { return needs_other && !exempt_; }
-    /* True the first time a picture of this sequence is converted as is. */
-    bool warn()
-    {
-        const bool first = !warned_;
-        warned_ = true;
-        return first;
-    }
-
-private:
-    bool exempt_ = false;
-    bool warned_ = false;
-};
-
 }  // namespace woc
 
 #endif
