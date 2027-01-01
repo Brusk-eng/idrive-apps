@@ -93,11 +93,11 @@ public:
                  std::vector<uint32_t> *any, std::vector<uint32_t> *past);
 
     struct Coded {
-        const uint32_t *headers;   /* by tile, as the coded ones' are; their data counted from texel 0 */
-        const uint8_t *data;
-        size_t bytes;
-        float price;               /* what they were coded at */
-        size_t fair, least;        /* the bytes they take at the two prices code() was given */
+        const uint32_t *headers = nullptr;   /* by tile, as the coded ones' are; their data counted from texel 0 */
+        const uint8_t *data = nullptr;
+        size_t bytes = 0;
+        float price = 0;               /* what they were coded at */
+        size_t fair = 0, least = 0;        /* the bytes they take at the two prices code() was given */
     };
     /* Codes the marked tiles (bits as compare()'s) in at most limit bytes of
      * data. price: the last picture's, 0 for none like it. What *out points

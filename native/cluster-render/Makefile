@@ -378,7 +378,7 @@ $(T)/cluster-render-idrive7: $(SHARED_OBJ) $(addprefix $(T)/idrive7/,$(UNIT_SRC:
 
 $(T)/cluster-render-idrive8: $(SHARED_OBJ) $(addprefix $(T)/idrive8/,$(UNIT8_SRC:.cpp=.o)) \
 		$(T)/stub/$(RAMSES27_SONAME)
-	g++ $(IDRIVE8_FLAGS) $(LD_UNIT) -o $@ $^
+	g++ $(IDRIVE8_FLAGS) $(LD_UNIT) -o $@ $^ -ldl
 	strip $@
 	$(PYTHON) tools/ramses_abi.py check-imports $@ abi/libramses27.symbols
 
@@ -398,7 +398,7 @@ $(T)/ramses_check: test/ramses_check.cpp test/test_ok.h test/test_dir.h test/fak
 		$(wildcard abi/include/ramses19/*.h) \
 		$(T)/stub/$(RAMSES_SONAME)
 	g++ $(CXXFLAGS) $(CPPFLAGS) -Wl,--dynamic-linker=/lib/ld-linux-x86-64.so.2 -pthread -o $@ test/ramses_check.cpp \
-		src/graph_ramses19.cpp $(CORE_SRC) $(KIT_SRC) $(T)/stub/$(RAMSES_SONAME)
+		src/graph_ramses19.cpp $(CORE_SRC) $(KIT_SRC) $(T)/stub/$(RAMSES_SONAME) -ldl
 
 # RAMSES's console and DLT under the unit's own dlt-daemon (test/dlt_check.py).
 # ROOTFS has the unit's libramses and its libraries, /usr/bin/dlt-daemon,
@@ -438,7 +438,7 @@ $(T)/ramses_check27: test/ramses_check.cpp test/test_ok.h test/test_dir.h test/f
 		$(T)/stub/$(RAMSES27_SONAME)
 	g++ $(CXXFLAGS) $(CPPFLAGS27) -DCRS_RAMSES27 -Wl,--dynamic-linker=/lib/ld-linux-x86-64.so.2 -pthread -o $@ \
 		test/ramses_check.cpp src/graph_ramses27.cpp $(CORE_SRC) $(KIT_SRC) \
-		$(T)/stub/$(RAMSES27_SONAME)
+		$(T)/stub/$(RAMSES27_SONAME) -ldl
 
 # The C++ client for native producers on the unit, as a static library.
 $(T)/libcluster_render_client.a: $(CLIENT_SRC) include/cluster_render/client.h include/cluster_render/protocol.h \
