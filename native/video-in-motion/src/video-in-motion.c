@@ -421,7 +421,7 @@ static int attach(void) {
 static int daemon_connection(pid_t *pid) {
     struct sockaddr_un a = { .sun_family = AF_UNIX };
     struct ucred who;
-    struct timeval patience = { 5, 0 };
+    struct timeval patience = { 30, 0 };       /* the daemon answers once its first search is over */
     socklen_t n = sizeof who;
     if (strlen(sock_path) >= sizeof a.sun_path) return -1;
     strcpy(a.sun_path, sock_path);

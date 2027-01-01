@@ -2,5 +2,5 @@
 
 ## Unreleased
 
-Chooses whether video stays available while driving (on), and the other
-functions BMW locks while driving (off).
+Lets passengers watch video in motion. A second option, off at first, keeps
+the other functions BMW locks in motion available too.

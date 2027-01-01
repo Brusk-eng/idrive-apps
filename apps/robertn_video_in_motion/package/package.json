@@ -1,7 +1,7 @@
 {
   "name": "robertn_video_in_motion",
   "version": "0.1.0",
-  "description": "Chooses whether video, and other functions BMW locks, stay available while driving.",
+  "description": "Lets passengers watch video in motion. A second option keeps other functions BMW locks available too.",
   "private": false,
   "main": "javascript/runner.js",
   "oapAppSettings": {

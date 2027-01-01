@@ -42,7 +42,7 @@ and temperatures, is a separate app.)*
 
 Keeps video usable while the car moves, for passengers, on iDrive 7. No
 coding and no button sequence. A second option does the same for the other
-functions BMW locks while driving.
+functions BMW locks in motion.
 
 ![Video in motion](apps/robertn_video_in_motion/docs/page.png)
 

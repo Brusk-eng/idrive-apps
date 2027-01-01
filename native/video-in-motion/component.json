@@ -3,7 +3,7 @@
   "kind": "tool",
   "version": "0.1.0",
   "title": "Video in motion",
-  "description": "Keeps video, and other functions if you choose, unlocked while driving. Installed with the Video in motion app, which controls it.",
+  "description": "Runs in the background for the Video in motion app and is installed with it.",
   "mguHmi": ["ID7"],
   "requires": { "mgu-deploy": "0.7.0" },
   "uninstallable": true,
