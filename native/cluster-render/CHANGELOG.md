@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.17
+
 On iDrive 7, a map that stands still takes much less of the head unit's
 processor.
 
