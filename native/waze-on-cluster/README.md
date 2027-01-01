@@ -57,7 +57,9 @@ a video pipeline:
    (cluster-render's `PROTOCOL.md` "Pictures") and no CPU copies, compares or
    packs them. They go through the CPU while anything here needs their
    pixels: the HUD map is on, a tool or app reads "The map's pictures", the
-   stream shows nothing yet, or the renderer or the driver does not take part.
+   stream shows nothing yet, or the renderer does not take them. A failure of
+   the driver or the GPU ends the tool with an error that says what, and
+   systemd starts it again.
 4. **Draw.** Each frame goes to the shared cluster renderer,
    [cluster-render](../cluster-render), as a video layer (`src/map_feed.*`)
    on its `map` target, and on `hud` when the map is shown there.

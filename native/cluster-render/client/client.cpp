@@ -338,8 +338,6 @@ void Client::read_events()
                 p->second.state = PicturesState::Taken;
             } else if (p != pictures_.end()) {
                 p->second.state = PicturesState::Refused;
-                if (on_error)
-                    on_error("pictures", ref, j["reason"]);
             }
         } else if (ev == "layer" && on_layer) {
             on_layer((uint32_t)std::strtoul(j["ref"].c_str(), nullptr, 10), j["state"], j["reason"]);
@@ -1746,6 +1744,8 @@ bool Client::next_pictures()
             close_fds();
             if (m != MAP_FAILED)
                 munmap(m, kShmHeader);
+            if (on_error)
+                on_error("pictures", ref, "no descriptors for them");
             continue;
         }
         p.busy = static_cast<uint32_t *>(m);

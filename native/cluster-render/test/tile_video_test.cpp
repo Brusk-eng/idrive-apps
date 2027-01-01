@@ -587,6 +587,28 @@ static void test_sparse()
     ok("  the picture kept", right);
 }
 
+/* always_packed: noise the filter drops goes once it has lasted the settle
+ * time, not before. */
+static void test_noise_waits()
+{
+    Play p(5500 * 1024, true);
+    Bytes map = map_picture(W, H, 0);
+    give(p.layer, map, p.now);
+    p.attach(&p.g);
+    p.run(200, &p.g);
+    give(p.layer, map_picture(W, H, 1), p.now);
+    p.run(3000, &p.g);
+    Bytes noisy = map_picture(W, H, 1);
+    for (size_t i = 0; i < (size_t)W * 64; i += 3)
+        noisy[i] = (uint8_t)(noisy[i] + (noisy[i] < 128 ? 6 : -6));
+    const size_t at = p.bytes;
+    give(p.layer, noisy, p.now);
+    p.run(900, &p.g);
+    const bool waits = p.bytes == at;
+    p.run(600, &p.g);
+    ok("always_packed: small differences wait for the settle time, then go", waits && p.bytes > at);
+}
+
 static void test_levels()
 {
     /* Unlimited: exact writes. */
@@ -943,6 +965,7 @@ int main(int argc, char **argv)
         test_back_and_forth();
         test_failures();
         test_sparse();
+        test_noise_waits();
         test_levels();
     }
     if (runs("slots")) {
@@ -959,7 +982,7 @@ int main(int argc, char **argv)
         void (*test)();
     } on_gpu[] = {{"gpu-motion", test_motion}, {"gpu-pan", test_pan}, {"gpu-held", test_held},
                   {"gpu-again", test_moves_again}, {"gpu-leftovers", test_leftovers}, {"gpu-forth", test_back_and_forth},
-                  {"gpu-failures", test_failures}, {"gpu-fails", test_gpu_fails}, {"gpu-sparse", test_sparse}, {"gpu-levels", test_levels}};
+                  {"gpu-failures", test_failures}, {"gpu-fails", test_gpu_fails}, {"gpu-sparse", test_sparse}, {"gpu-noise", test_noise_waits}, {"gpu-levels", test_levels}};
     for (const auto &t : on_gpu) {
         if (part != t.name)
             continue;

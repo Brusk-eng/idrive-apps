@@ -297,6 +297,8 @@ void VideoProducer::decode_loop()
 
 int VideoProducer::decode_wait_ms() const
 {
+    if (gpu_due_.load())
+        return 0;
     const bool need_paced = paced_.load();
     const bool need_probe = probe_dirty_.load();
     const int64_t now = (need_paced || need_probe) ? cld::now_ms() : 0;
@@ -834,6 +836,8 @@ void VideoProducer::on_frame(const VideoFrame &f, bool late, int64_t now_ms)
         sampled = change->changed(f.atlas->data());
     const bool changed = sized && (f.atlas || f.picture) && (resumed_.exchange(false) || sampled);
     last_on_gpu_ = f.picture != nullptr;
+    if (wake_decode_ && f.picture)   /* off decode_thread_, which looks at the last one */
+        queue_.wake();
     if (!f.picture) {
         blank = change->blank();
         shown_since_ms_ = blank || !sized ? -1 : shown_since_ms_ < 0 ? now_ms : shown_since_ms_;

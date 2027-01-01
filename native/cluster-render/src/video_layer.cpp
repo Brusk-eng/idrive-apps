@@ -244,7 +244,7 @@ const uint8_t *VideoLayer::pixels(Frame *f)
     std::vector<uint8_t> &px = **into;
     px.resize(atlas_bytes_);
     if (!gpu_->read(*f->pic, px.data()))
-        std::fill(px.begin(), px.end(), 128);   /* never shown: stage() */
+        std::fill(px.begin(), px.end(), 128);   /* the service ends (TileGpu) */
     f->px = std::shared_ptr<const uint8_t>(*into, px.data());
     return f->px.get();
 }
@@ -1078,7 +1078,10 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
             same_++;
         } else if (!n) {
             quiet_++;
-            leftover_ = leftover_ || p_.dirty_settle_ms > 0;
+            if (!unfinished() && p_.dirty_settle_ms > 0) {
+                leftover_ = true;
+                refine_due_ms_ = now_ms + p_.dirty_settle_ms;
+            }
         } else if (all_go()) {
             tiles_->mark_near();
             marked_all_ = true;
@@ -1088,7 +1091,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         }
         if (!n) {
             if (unfinished() && refine_due_ms_ < 0)
-                refine_due_ms_ = now_ms + (tiles_->behind() ? kRefineMs : p_.dirty_settle_ms);
+                refine_due_ms_ = now_ms + kRefineMs;
             shown_ms_ = front_ms_;
             front_pending_ = false;
             return Stage::Idle;

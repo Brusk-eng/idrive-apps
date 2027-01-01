@@ -543,13 +543,22 @@ static void in_gpu_memory()
         next(&content);
         sleep_ms(30);
     }
-    const bool back = last != nullptr;
-    last.reset();
-    rtp.send(nullptr, false, 127);
-    bool blank = false;
-    for (int i = 0; i < 12 && !blank; i++)
-        blank = !next(&content) && content == 127;
-    ok("GPU memory: a blank one with none after it is seen", back && blank);
+    bool back = last != nullptr, blank = false;
+    for (const int pause : {0, 700}) {   /* right after another, and alone after a pause */
+        last.reset();
+        sleep_ms(pause);
+        rtp.send(nullptr, false, 127);
+        blank = false;
+        for (int i = 0; i < 12 && !blank; i++)
+            blank = !next(&content) && content == 127;
+        ok(pause ? "GPU memory: and after a pause" : "GPU memory: a blank one with none after it is seen", back && blank);
+        for (int i = 0; i < 80 && !pause; i++) {
+            rtp.send(nullptr, false, (uint8_t)(i + 2));
+            next(&content);
+            sleep_ms(30);
+        }
+        back = last != nullptr;
+    }
     /* Every picture held for a while: the newest frame gets one after. */
     for (int i = 0; i < 80; i++) {
         rtp.send(nullptr, false, (uint8_t)(i + 2));
@@ -557,7 +566,8 @@ static void in_gpu_memory()
         sleep_ms(30);
     }
     std::vector<std::shared_ptr<const cr::Picture>> held;
-    for (int i = 0; i < 9; i++) {
+    bool ran_out = false;
+    for (int i = 0; i < 10; i++) {
         rtp.send(nullptr, false, (uint8_t)(60 + i));
         sleep_ms(20);
         p.want_pictures(true);
@@ -566,11 +576,17 @@ static void in_gpu_memory()
         bool same;
         if (p.take(&frame, &id, &same))
             held.push_back(p.take_picture());
+        else
+            ran_out = true;
     }
-    const size_t most = held.size();
-    held.clear();
     last.reset();
-    ok("GPU memory: every picture held, then free: the newest frame comes", most >= 5 && next(&content) && p.failure().empty());
+    sleep_ms(100);
+    held.clear();
+    next(&content);
+    uint8_t px = 0;
+    ok("GPU memory: every picture held, then free: the newest frame comes",
+       ran_out && last && p.failure().empty() &&
+           pread(last->set->fds[last->index], &px, 1, last->set->uv_at) == 1 && px == 69);
     fake_msdk::patterned = false;
 }
 
