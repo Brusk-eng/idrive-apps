@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "วิดีโอขณะรถเคลื่อนที่",
     "Other functions in motion": "ฟังก์ชันอื่นขณะรถเคลื่อนที่",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "วิดีโอ เช่น จาก USB หรือทีวี เล่นต่อสำหรับผู้โดยสารขณะรถเคลื่อนที่",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "เช่น แป้นพิมพ์ การป้อนที่อยู่ ข้อความฉบับเต็ม และการแก้ไขเมนูหลัก",
+    "Videos keep playing while the car moves.": "วิดีโอเล่นต่อขณะรถเคลื่อนที่",
+    "Keyboard, address entry and full messages stay available.": "แป้นพิมพ์ การป้อนที่อยู่ และข้อความฉบับเต็มยังใช้งานได้",
+    "Restart pending": "รอรีสตาร์ท",
+    "Restart now": "รีสตาร์ทเลย",
+    "Restarting": "กำลังรีสตาร์ท",
     "Starting…": "กำลังเริ่ม…",
-    "Not supported on this head unit": "ไม่รองรับเฮดยูนิตนี้",
-    "Available after a head unit restart": "ใช้ได้หลังรีสตาร์ตเฮดยูนิต"
+    "Not supported on this head unit": "ไม่รองรับเฮดยูนิตนี้"
   }
 }

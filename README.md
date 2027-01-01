@@ -46,8 +46,8 @@ functions BMW locks in motion.
 
 ![Video in motion](apps/robertn_video_in_motion/docs/page.png)
 
-**Install:** in the Store, install **Video in motion**. It works at once,
-without a restart. Details:
+**Install:** in the Store, install **Video in motion**, then restart the head
+unit: the Store and the app both offer it. Details:
 [Video in motion](apps/robertn_video_in_motion/README.md).
 
 ## For developers

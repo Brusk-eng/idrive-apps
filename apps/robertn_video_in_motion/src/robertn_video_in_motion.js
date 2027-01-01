@@ -16,16 +16,21 @@ const { t } = i18n;
 const STATE_NAME = 'ST_OnlineApps_VideoInMotion';
 const STATUS_NAME = 'vimStatus';
 const PREVIEW_NAME = 'vimPreview';
+const RESTART_NAME = 'vimRestart';
 /* each checkbox: the tool's key, its text, and the picture and text beside it while it has the focus */
 const BOXES = {
     vimVideo: { key: 'video', text: () => t('Video in motion'), image: 'preview-video.png',
-        about: () => t('Videos, for example from USB or TV, keep playing for passengers while the car moves.') },
+        about: () => t('Videos keep playing while the car moves.') },
     vimOthers: { key: 'others', text: () => t('Other functions in motion'), image: 'preview-others.png',
-        about: () => t('For example the keyboard, address entry, full messages and editing the main menu.') }
+        about: () => t('Keyboard, address entry and full messages stay available.') }
 };
 const PRESS_DEDUPE_MS = 400;
 const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
+/* BMW's power manager, and its normal restart as an application asks for it. */
+const LIFECYCLE = ['org.genivi.nodestatemanager.LifecycleControl', 'NSMLifecycleControl'];
+const RESTART = ['NsmRestartReason_Application', 1];
+const RESTART_WAIT_MS = 60000;
 const FOREGROUND_REASONS = ['ENTRY_POINT', 'LUM', 'BOOKMARK', 'START_WIDGET', 'TRIGGER_HMI', 'SPEECH_COMMAND'];
 
 class VideoInMotionApp extends OnlineApp {
@@ -37,6 +42,7 @@ class VideoInMotionApp extends OnlineApp {
         this._written = {};
         this._lastPress = {};
         this._focus = 'vimVideo';
+        this._restarting = false;
         this._visible = false;
         this._sawForeground = false;
         this._shutdownPromise = null;
@@ -82,7 +88,7 @@ class VideoInMotionApp extends OnlineApp {
     _setupRhmi(langReady) {
         const rhmi = this.rhmiApplication;
         this._state = rhmi.getByName(STATE_NAME);
-        Object.keys(BOXES).concat(STATUS_NAME, PREVIEW_NAME).forEach((name) => {
+        Object.keys(BOXES).concat(STATUS_NAME, PREVIEW_NAME, RESTART_NAME).forEach((name) => {
             this._components[name] = rhmi.getByName(name);
         });
         const byId = {};
@@ -97,6 +103,7 @@ class VideoInMotionApp extends OnlineApp {
                 }
             });
         });
+        this._components[RESTART_NAME].on('action', () => this._restart());
         // Presses also arrive as the application's raw 'userEvent'; _press keeps one of the two.
         rhmi.on('userEvent', (ev) => {
             const name = ev && ev.eventType === 'ACTION' && byId[Number(ev.sourceId)];
@@ -195,6 +202,33 @@ class VideoInMotionApp extends OnlineApp {
         this._render();
     }
 
+    /* The tool's service first runs at the head unit's next start. */
+    _restart() {
+        if (this._restarting) {
+            return;
+        }
+        this._restarting = true;
+        this._render();
+        const stayed = () => {
+            this._restarting = false;
+            this._render();
+        };
+        let proxy;
+        Promise.resolve()
+            .then(() => someipBuilders.buildTypedProxy(LIFECYCLE[0], LIFECYCLE[1]))
+            .then((p) => { proxy = p; return proxy.init(); })
+            .then(() => proxy.waitUntilAvailable())
+            .then(() => proxy.RequestNodeRestart(...RESTART))
+            .then((answer) => {
+                logger.info(`restart asked for: ${JSON.stringify(answer)}`);
+                setTimeout(stayed, RESTART_WAIT_MS);
+            })
+            .catch((err) => {
+                logger.warn(`restart failed: ${err && err.message}`);
+                stayed();
+            });
+    }
+
     _write(name, key, value, write) {
         const id = `${name}:${key}`;
         if (this._written[id] === value) {
@@ -211,12 +245,17 @@ class VideoInMotionApp extends OnlineApp {
         this._write(name, cell, value, () => this._components[name].setValue(0, cell, value, type));
     }
 
+    _show(name, visible) {
+        this._write(name, 'Visible', visible, () => this._components[name].setVisible(visible));
+    }
+
     _render() {
         if (!this._ready || this._shutdownPromise) {
             return;
         }
         const s = this._control.status;
         const usable = !!s && s.state !== 'unsupported';
+        const pending = !s && this._control.absent;
         Object.keys(BOXES).forEach((name) => {
             const { key, text } = BOXES[name];
             this._cell(name, 'Text', text(), 'Text');
@@ -224,6 +263,7 @@ class VideoInMotionApp extends OnlineApp {
                 this._cell(name, 'eParam_RowSelected', s[key] === 1, 'Bool');
             }
             this._write(name, 'Enabled', usable, () => this._components[name].setEnabled(usable));
+            this._show(name, !pending);
         });
         const { image, about } = BOXES[this._focus];
         this._cell(PREVIEW_NAME, 'Illustration', image, 'ResourceId');
@@ -233,11 +273,13 @@ class VideoInMotionApp extends OnlineApp {
             problem = t('Not supported on this head unit');
         } else if (s && s.state === 'starting') {
             problem = t('Starting…');
-        } else if (!s && this._control.absent) {
-            problem = t('Available after a head unit restart');
+        } else if (pending) {
+            problem = this._restarting ? t('Restarting') : t('Restart pending');
         }
         this._cell(STATUS_NAME, 'Text', problem, 'Text');
-        this._write(STATUS_NAME, 'Visible', !!problem, () => this._components[STATUS_NAME].setVisible(!!problem));
+        this._show(STATUS_NAME, !!problem);
+        this._cell(RESTART_NAME, 'Text', t('Restart now'), 'Text');
+        this._show(RESTART_NAME, pending && !this._restarting);
     }
 
     _handleShutdown() {

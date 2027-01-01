@@ -94,6 +94,14 @@
       "methods": [
         "genericMethod"
       ]
+    },
+    "org.genivi.nodestatemanager.LifecycleControl": {
+      "instances": [
+        "NSMLifecycleControl"
+      ],
+      "methods": [
+        "RequestNodeRestart"
+      ]
     }
   },
   "services": {

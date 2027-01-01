@@ -7,7 +7,7 @@ const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
-const { execFileSync, spawn } = require('child_process');
+const { spawn } = require('child_process');
 const readline = require('readline');
 
 const BIN = path.resolve(process.argv[2]);
@@ -108,24 +108,6 @@ const tests = {
         const c = await app(d.sock);
         assert.deepStrictEqual(await until(c, 'active'), { ev: 'status', state: 'active', video: 0, others: 1 });
         assert.strictEqual(await h.ask(), '1 0');
-    },
-    async 'an install starts it at once, an update replaces it, a removal gives the locks back'() {
-        const h = await hmi();
-        const args = ['-p', h.name, '-s', path.join(dir, `a${n}`, 'control.sock'), '-d', stateDir()];
-        const run = (word) => start(path.join(BIN, 'video-in-motion'), args.concat(word), 'ignore').exited;
-        const pid = () => Number(execFileSync('pgrep', ['-f', `^video-in-motion -p ${h.name} `]).toString());
-        assert.strictEqual(await run('activate'), 0);
-        const first = pid();
-        await until(await app(args[3]), 'active');
-        assert.strictEqual(await h.ask(), '0 1');
-        assert.strictEqual(await run('activate'), 0);
-        assert.notStrictEqual(pid(), first);
-        await until(await app(args[3]), 'active');
-        assert.strictEqual(await h.ask(), '0 1');
-        assert.strictEqual(await run('deactivate'), 0);
-        assert.strictEqual(await h.ask(), '0 0');
-        assert.ok(!fs.existsSync(args[3]));
-        assert.strictEqual(await run('deactivate'), 0, 'nothing to stop');
     },
     async 'a service the HMI makes later is found'() {
         const h = await hmi('--late');

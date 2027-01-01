@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "走行中のビデオ",
     "Other functions in motion": "走行中のその他の機能",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "USBやテレビなどのビデオが、走行中も同乗者のために再生され続けます。",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "例：キーボード、住所入力、メッセージの全文表示、メインメニューの編集。",
+    "Videos keep playing while the car moves.": "走行中もビデオの再生が続きます。",
+    "Keyboard, address entry and full messages stay available.": "キーボード、住所入力、メッセージの全文表示を利用できます。",
+    "Restart pending": "再起動待ち",
+    "Restart now": "今すぐ再起動",
+    "Restarting": "再起動中",
     "Starting…": "起動中…",
-    "Not supported on this head unit": "このヘッドユニットは非対応",
-    "Available after a head unit restart": "ヘッドユニットの再起動後に利用可能"
+    "Not supported on this head unit": "このヘッドユニットは非対応"
   }
 }

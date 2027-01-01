@@ -14,7 +14,7 @@ The HMI has one speed-lock service, `CHmiSpeedlockService`, with two locks:
 
 | Lock | Key | What follows it |
 |---|---|---|
-| video | `video` | video sources, TV, the owner's manual's videos, Android Auto's video lock |
+| video | `video` | video playback, the owner's manual's videos, Android Auto's video lock |
 | everything else | `others` | keyboards, address entry, messages, widget editing, CarPlay's and Android Auto's limits, the driving status apps get |
 
 Each lock has a test-mode flag in the service that holds the lock off. The
@@ -34,21 +34,6 @@ in `/var/opt/video-in-motion/settings`. Stopping or removing the tool gives
 both locks back to BMW.
 
 A phone can have limits of its own, which this does not touch.
-
-## No restart
-
-BMW's recovery manager restarts the head unit when a service it does not
-know ends, and it reads the services it knows only when the head unit
-starts. So a new service must not run before the next start, and the deploy
-tool does not start one.
-
-The tool is therefore in use before its service is: `activate`, which the
-deploy tool runs at the end of an install, starts the daemon as an ordinary
-process of the installer. It applies the choice at once and serves the app
-until the head unit's next start, when the service takes over. On an update
-with the service running, `activate` restarts the service, which the
-recovery manager knows by then. `deactivate`, run before a removal, stops a
-daemon that `activate` started.
 
 ## Socket
 

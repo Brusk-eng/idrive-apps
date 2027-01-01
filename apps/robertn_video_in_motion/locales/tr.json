@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "Hareket halinde video",
     "Other functions in motion": "Hareket halinde diğer işlevler",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Videolar, örneğin USB veya TV’den, araç hareket ederken de yolcular için oynar.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "Örneğin klavye, adres girişi, mesajların tam metni ve ana menüyü düzenleme.",
+    "Videos keep playing while the car moves.": "Videolar araç hareket ederken oynamaya devam eder.",
+    "Keyboard, address entry and full messages stay available.": "Klavye, adres girişi ve mesajların tamamı kullanılabilir kalır.",
+    "Restart pending": "Yeniden başlatma bekliyor",
+    "Restart now": "Şimdi yeniden başlat",
+    "Restarting": "Yeniden başlatılıyor",
     "Starting…": "Başlatılıyor…",
-    "Not supported on this head unit": "Bu ana ünitede desteklenmiyor",
-    "Available after a head unit restart": "Ana ünite yeniden başlatıldıktan sonra kullanılabilir"
+    "Not supported on this head unit": "Bu ana ünitede desteklenmiyor"
   }
 }

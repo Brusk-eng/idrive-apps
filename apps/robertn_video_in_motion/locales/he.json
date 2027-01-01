@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "וידאו בנסיעה",
     "Other functions in motion": "פונקציות אחרות בנסיעה",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "סרטונים, למשל מ-USB או מהטלוויזיה, ממשיכים לפעול עבור הנוסעים גם בזמן נסיעה.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "לדוגמה: מקלדת, הזנת כתובת, הודעות מלאות ועריכת התפריט הראשי.",
+    "Videos keep playing while the car moves.": "הסרטונים ממשיכים לפעול בזמן נסיעה.",
+    "Keyboard, address entry and full messages stay available.": "המקלדת, הזנת הכתובת וההודעות המלאות נשארות זמינות.",
+    "Restart pending": "ממתין להפעלה מחדש",
+    "Restart now": "הפעלה מחדש עכשיו",
+    "Restarting": "מופעל מחדש",
     "Starting…": "בהפעלה…",
-    "Not supported on this head unit": "לא נתמך במערכת זו",
-    "Available after a head unit restart": "זמין לאחר הפעלה מחדש של יחידת הבקרה"
+    "Not supported on this head unit": "לא נתמך במערכת זו"
   }
 }

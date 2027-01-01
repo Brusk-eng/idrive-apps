@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "Video saat berjalan",
     "Other functions in motion": "Fungsi lain saat berjalan",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Video, misalnya dari USB atau TV, tetap diputar untuk penumpang saat mobil berjalan.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "Misalnya papan ketik, input alamat, teks pesan lengkap, dan pengeditan menu utama.",
+    "Videos keep playing while the car moves.": "Video tetap diputar saat mobil berjalan.",
+    "Keyboard, address entry and full messages stay available.": "Papan ketik, input alamat, dan pesan lengkap tetap tersedia.",
+    "Restart pending": "Perlu mulai ulang",
+    "Restart now": "Mulai ulang sekarang",
+    "Restarting": "Memulai ulang",
     "Starting…": "Memulai…",
-    "Not supported on this head unit": "Tidak didukung di head unit ini",
-    "Available after a head unit restart": "Tersedia setelah head unit dimulai ulang"
+    "Not supported on this head unit": "Tidak didukung di head unit ini"
   }
 }

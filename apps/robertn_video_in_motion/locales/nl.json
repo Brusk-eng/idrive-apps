@@ -10,10 +10,12 @@
   "words": {
     "Video in motion": "Video tijdens het rijden",
     "Other functions in motion": "Andere functies tijdens het rijden",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Video’s, bijvoorbeeld van USB of tv, blijven tijdens het rijden spelen voor passagiers.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "Bijvoorbeeld toetsenbord, adresinvoer, volledige berichten en het hoofdmenu aanpassen.",
+    "Videos keep playing while the car moves.": "Video’s spelen door tijdens het rijden.",
+    "Keyboard, address entry and full messages stay available.": "Toetsenbord, adresinvoer en volledige berichten blijven beschikbaar.",
+    "Restart pending": "Wacht op herstart",
+    "Restart now": "Nu herstarten",
+    "Restarting": "Herstarten",
     "Starting…": "Starten…",
-    "Not supported on this head unit": "Niet ondersteund door deze headunit",
-    "Available after a head unit restart": "Beschikbaar na herstart van de head-unit"
+    "Not supported on this head unit": "Niet ondersteund door deze headunit"
   }
 }

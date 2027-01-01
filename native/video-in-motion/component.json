@@ -5,7 +5,7 @@
   "title": "Video in motion",
   "description": "Runs in the background for the Video in motion app and is installed with it.",
   "mguHmi": ["ID7"],
-  "requires": { "mgu-deploy": "0.7.0" },
+  "requires": { "mgu-deploy": "0.4.0" },
   "uninstallable": true,
   "build": ["make", "target"],
   "files": [
@@ -16,7 +16,5 @@
   ],
   "enable": [{ "unit": "video-in-motion.service", "target": "hmi.service" }],
   "recmgr": ["video-in-motion"],
-  "restart": [],
-  "activate": ["video-in-motion", "activate"],
-  "deactivate": ["video-in-motion", "deactivate"]
+  "restart": ["video-in-motion.service"]
 }

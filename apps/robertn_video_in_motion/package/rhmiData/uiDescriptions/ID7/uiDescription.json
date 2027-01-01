@@ -106,6 +106,28 @@
               }
             }
           ]
+        },
+        "23": {
+          "type": "button",
+          "name": "vimRestart",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Restart now",
+                "type": "Text"
+              }
+            }
+          ]
         }
       }
     }

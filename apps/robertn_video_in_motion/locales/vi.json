@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "Video khi xe chạy",
     "Other functions in motion": "Chức năng khác khi xe chạy",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Video, ví dụ từ USB hoặc TV, vẫn phát cho hành khách khi xe chạy.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "Ví dụ: bàn phím, nhập địa chỉ, toàn bộ nội dung tin nhắn và chỉnh sửa menu chính.",
+    "Videos keep playing while the car moves.": "Video tiếp tục phát khi xe chạy.",
+    "Keyboard, address entry and full messages stay available.": "Bàn phím, nhập địa chỉ và tin nhắn đầy đủ vẫn dùng được.",
+    "Restart pending": "Chờ khởi động lại",
+    "Restart now": "Khởi động lại ngay",
+    "Restarting": "Đang khởi động lại",
     "Starting…": "Đang khởi động…",
-    "Not supported on this head unit": "Không hỗ trợ trên hệ thống này",
-    "Available after a head unit restart": "Khả dụng sau khi khởi động lại bộ điều khiển trung tâm"
+    "Not supported on this head unit": "Không hỗ trợ trên hệ thống này"
   }
 }

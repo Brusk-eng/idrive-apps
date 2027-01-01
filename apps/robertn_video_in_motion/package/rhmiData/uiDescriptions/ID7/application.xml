@@ -26,6 +26,10 @@
                 <property id="2" value="0"/>
                 <property id="3" value="0"/>
             </component>
+            <component id="23" type="button" widget="LT_Button_2Row_1TextDyn">
+                <property id="2" value="0"/>
+                <property id="3" value="3"/>
+            </component>
         </layoutGroup>
     </container>
 </application>

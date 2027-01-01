@@ -96,7 +96,10 @@ class OnlineApp extends EventEmitter {
     destroyBundles() { return Promise.resolve(); }
 }
 let language;
-const builders = { buildTypedProxy: () => Promise.resolve({ init: () => Promise.resolve(), waitUntilAvailable: () => Promise.resolve(),
+const restarts = [];
+const builders = { buildTypedProxy: (name) => Promise.resolve(/nodestatemanager/.test(name) ? {
+    init: () => Promise.resolve(), waitUntilAvailable: () => Promise.resolve(),
+    RequestNodeRestart: (...a) => { restarts.push(a); return Promise.resolve('NsmErrorStatus_Ok'); } } : { init: () => Promise.resolve(), waitUntilAvailable: () => Promise.resolve(),
     currentDisplayLanguage: { subscribe: (f) => { language = f; return Promise.resolve(); }, getValue: () => Promise.resolve('ENGLISCH__UK') } }) };
 const log = { info() {}, warn() {}, error(m) { throw new Error(m); } };
 const SDK = { 'oap-sdk/src/core/OnlineApp.js': OnlineApp, 'oap-sdk/src/logging/logging': { getSDKLogger: () => log }, 'oap-sdk/src/someip/someipBuilders': builders };
@@ -109,22 +112,32 @@ async function until(what, f) {
         await new Promise((r) => setTimeout(r, 10));
     }
 }
-const { vimVideo: video, vimOthers: others, vimStatus: status, vimPreview: preview } = byName;
+const { vimVideo: video, vimOthers: others, vimStatus: status, vimPreview: preview, vimRestart: restart } = byName;
 const settled = () => new Promise((r) => setTimeout(r, 50));
 const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSelected];
 
 (async () => {
     require('../src/robertn_video_in_motion.js');
 
-    await until('the page says the tool needs a restart', () => status.visible);
-    assert.strictEqual(status.cells.Text, 'Available after a head unit restart');
-    assert.deepStrictEqual([video.enabled, others.enabled], [false, false]);
+    await until('the page says a restart is pending', () => status.visible);
+    await settled();
+    assert.strictEqual(status.cells.Text, 'Restart pending');
+    assert.deepStrictEqual([video.visible, others.visible, restart.visible], [false, false, true]);
+    assert.strictEqual(restart.cells.Text, 'Restart now');
+    restart.emit('action', {});
+    restart.emit('action', {});
+    await until('restarting', () => status.cells.Text === 'Restarting');
+    await settled();
+    assert.deepStrictEqual(restarts, [['NsmRestartReason_Application', 1]]);
+    assert.strictEqual(restart.visible, false);
 
     await tool.start();
     await until('the tool is starting', () => status.cells.Text === 'Starting…');
     tool.status.state = 'active';
     tool.tell();
     await until('the status line goes', () => !status.visible);
+    await settled();
+    assert.deepStrictEqual([video.visible, others.visible, restart.visible], [true, true, false]);
     assert.deepStrictEqual(ticks(), [true, false]);
     assert.deepStrictEqual([video.enabled, others.enabled], [true, true]);
     assert.deepStrictEqual([video.cells.Text, others.cells.Text], ['Video in motion', 'Other functions in motion']);
@@ -135,7 +148,7 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     others.emit('focus', { row: 0, value: true });
     video.emit('focus', { row: 0, value: false });
     await settled();
-    assert.deepStrictEqual(beside(), ['preview-others.png', 'For ex']);
+    assert.deepStrictEqual(beside(), ['preview-others.png', 'Keyboa']);
 
     // one press, delivered as the raw event and as the component's action
     const press = (box) => {

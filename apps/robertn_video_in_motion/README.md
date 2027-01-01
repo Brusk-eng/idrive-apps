@@ -10,7 +10,8 @@ Keeps video usable while the car moves, for passengers, on iDrive 7.
 
 The choice is saved and applies at each start. The app need not be opened
 for it: the [`video-in-motion`](../../native/video-in-motion) tool, installed
-with the app, applies it, from the installation on and without a restart.
+with the app, applies it. The tool first runs after a restart of the head
+unit; until then the app shows **Restart pending** with **Restart now**.
 
 Only passengers should watch video while the car moves. Whether a screen the
 driver can see may show video while driving depends on the country.

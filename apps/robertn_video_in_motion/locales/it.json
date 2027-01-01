@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "Video in movimento",
     "Other functions in motion": "Altre funzioni in movimento",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "I video, ad esempio da USB o TV, continuano per i passeggeri con l’auto in movimento.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "Ad esempio tastiera, inserimento indirizzi, messaggi completi e modifica del menu principale.",
+    "Videos keep playing while the car moves.": "I video continuano con l’auto in movimento.",
+    "Keyboard, address entry and full messages stay available.": "Tastiera, inserimento indirizzi e messaggi completi restano disponibili.",
+    "Restart pending": "Riavvio in sospeso",
+    "Restart now": "Riavvia ora",
+    "Restarting": "Riavvio",
     "Starting…": "Avvio…",
-    "Not supported on this head unit": "Non supportato da questo sistema",
-    "Available after a head unit restart": "Disponibile dopo il riavvio dell’unità principale"
+    "Not supported on this head unit": "Non supportato da questo sistema"
   }
 }

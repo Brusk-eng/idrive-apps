@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "Видео в движении",
     "Other functions in motion": "Другие функции в движении",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Видео, например с USB или ТВ, продолжает идти для пассажиров и в движении.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "Например: клавиатура, ввод адреса, полный текст сообщений и настройка главного меню.",
+    "Videos keep playing while the car moves.": "Видео продолжает идти в движении.",
+    "Keyboard, address entry and full messages stay available.": "Клавиатура, ввод адреса и полные сообщения остаются доступными.",
+    "Restart pending": "Нужен перезапуск",
+    "Restart now": "Перезапустить",
+    "Restarting": "Перезапуск",
     "Starting…": "Запуск…",
-    "Not supported on this head unit": "Не поддерживается этим устройством",
-    "Available after a head unit restart": "Доступно после перезапуска головного устройства"
+    "Not supported on this head unit": "Не поддерживается этим устройством"
   }
 }

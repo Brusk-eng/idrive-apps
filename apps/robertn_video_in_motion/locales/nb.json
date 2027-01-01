@@ -8,10 +8,12 @@
   "words": {
     "Video in motion": "Video under kjøring",
     "Other functions in motion": "Andre funksjoner under kjøring",
-    "Videos, for example from USB or TV, keep playing for passengers while the car moves.": "Videoer, for eksempel fra USB eller TV, fortsetter for passasjerene under kjøring.",
-    "For example the keyboard, address entry, full messages and editing the main menu.": "For eksempel tastatur, adresseinntasting, hele meldinger og redigering av hovedmenyen.",
+    "Videos keep playing while the car moves.": "Videoer fortsetter mens bilen kjører.",
+    "Keyboard, address entry and full messages stay available.": "Tastatur, adresseinntasting og hele meldinger forblir tilgjengelige.",
+    "Restart pending": "Venter på omstart",
+    "Restart now": "Start på nytt nå",
+    "Restarting": "Starter på nytt",
     "Starting…": "Starter…",
-    "Not supported on this head unit": "Støttes ikke av denne hovedenheten",
-    "Available after a head unit restart": "Tilgjengelig etter omstart av hovedenheten"
+    "Not supported on this head unit": "Støttes ikke av denne hovedenheten"
   }
 }
