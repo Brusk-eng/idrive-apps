@@ -12,11 +12,11 @@
     "description": "Mostra o mapa do CarPlay ou do Android Auto no quadrante e, se quiser, no HUD. Em carros compatíveis, liga-se sozinho depois de o instalar e reiniciar a unidade principal."
   },
   "video-in-motion": {
-    "title": "Vídeo em andamento",
-    "description": "Funciona em segundo plano para a app Vídeo em andamento e é instalado com ela."
+    "title": "Vídeo em movimento",
+    "description": "Funciona em segundo plano para a app Vídeo em movimento e é instalado com ela."
   },
   "robertn_video_in_motion": {
-    "title": "Vídeo em andamento",
-    "description": "Permite aos passageiros ver vídeo com o carro em andamento. Uma segunda opção mantém disponíveis outras funções que a BMW bloqueia."
+    "title": "Vídeo em movimento",
+    "description": "Permite aos passageiros ver vídeos em movimento. Uma segunda opção mantém disponíveis outras funções que a BMW bloqueia."
   }
 }

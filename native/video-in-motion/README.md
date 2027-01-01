@@ -1,12 +1,12 @@
 # video-in-motion
 
-Keeps video, and the other functions BMW locks if the owner chooses, usable
-while the car moves, on iDrive 7. It needs no coding and no button
+Lets passengers use video, and the other functions BMW locks if the owner
+chooses, in motion, on iDrive 7. It needs no coding and no button
 sequence. The [Video in motion app](../../apps/robertn_video_in_motion)
 controls it and installs it.
 
-Only passengers should watch video while the car moves. Whether a screen
-the driver can see may show video while driving depends on the country.
+For passengers only. Whether a screen the driver can see may show video in
+motion depends on the country.
 
 ## How it works
 

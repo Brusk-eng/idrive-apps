@@ -6,10 +6,11 @@
     "fr_FR"
   ],
   "words": {
-    "Video in motion": "Vidéo en roulant",
-    "Other functions in motion": "Autres fonctions en roulant",
-    "Videos keep playing while the car moves.": "Les vidéos continuent en roulant.",
-    "Keyboard, address entry and full messages stay available.": "Le clavier, la saisie d’adresse et les messages complets restent disponibles.",
+    "Video in motion": "Vidéo en mouvement",
+    "Other functions in motion": "Autres fonctions en mouvement",
+    "Lets passengers watch videos in motion": "Permet aux passagers de regarder des vidéos en mouvement",
+    "Lets passengers type and read full messages in motion": "Permet aux passagers d’écrire et de lire les messages complets en mouvement",
+    "Restart the head unit to finish setup": "Redémarrez le système pour terminer l'installation",
     "Restart pending": "Redémarrage requis",
     "Restart now": "Redémarrer maintenant",
     "Restarting": "Redémarrage",

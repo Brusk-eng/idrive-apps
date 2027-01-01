@@ -12,11 +12,11 @@
     "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
   },
   "video-in-motion": {
-    "title": "行車影片",
-    "description": "在背景為「行車影片」App 執行，並隨該 App 一起安裝。"
+    "title": "行進中影片",
+    "description": "在背景為「行進中影片」App 執行，並隨該 App 一起安裝。"
   },
   "robertn_video_in_motion": {
-    "title": "行車影片",
-    "description": "讓乘客在車輛行駛時觀看影片。第二個選項可讓 BMW 鎖定的其他功能也保持可用。"
+    "title": "行進中影片",
+    "description": "讓乘客在行進中觀看影片。第二個選項可讓 BMW 鎖定的其他功能也保持可用。"
   }
 }

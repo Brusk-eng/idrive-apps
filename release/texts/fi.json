@@ -12,11 +12,11 @@
     "description": "Näyttää CarPlayn tai Android Auton kartan mittaristossa ja halutessasi HUD-näytössä. Tuetuissa autoissa se kytkeytyy päälle itsestään asennuksen ja pääyksikön uudelleenkäynnistyksen jälkeen."
   },
   "video-in-motion": {
-    "title": "Video ajon aikana",
-    "description": "Toimii taustalla Video ajon aikana -sovellukselle ja asennetaan sen mukana."
+    "title": "Video liikkeessä",
+    "description": "Toimii taustalla Video liikkeessä -sovellukselle ja asennetaan sen mukana."
   },
   "robertn_video_in_motion": {
-    "title": "Video ajon aikana",
-    "description": "Matkustajat voivat katsoa videota ajon aikana. Toinen valinta pitää käytettävissä myös muut BMW:n lukitsemat toiminnot."
+    "title": "Video liikkeessä",
+    "description": "Matkustajat voivat katsoa videoita liikkeessä. Toinen valinta pitää käytettävissä myös muut BMW:n lukitsemat toiminnot."
   }
 }

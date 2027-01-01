@@ -6,10 +6,11 @@
     "sl_SI"
   ],
   "words": {
-    "Video in motion": "Video med vožnjo",
-    "Other functions in motion": "Druge funkcije med vožnjo",
-    "Videos keep playing while the car moves.": "Videi tečejo tudi med vožnjo.",
-    "Keyboard, address entry and full messages stay available.": "Tipkovnica, vnos naslova in celotna sporočila ostanejo na voljo.",
+    "Video in motion": "Video med premikanjem",
+    "Other functions in motion": "Druge funkcije med premikanjem",
+    "Lets passengers watch videos in motion": "Sopotnikom omogoča gledanje videov med premikanjem",
+    "Lets passengers type and read full messages in motion": "Sopotnikom omogoča tipkanje in branje celotnih sporočil med premikanjem",
+    "Restart the head unit to finish setup": "Za dokončanje nastavitve znova zaženite glavno enoto",
     "Restart pending": "Čaka na ponovni zagon",
     "Restart now": "Znova zaženi zdaj",
     "Restarting": "Ponovni zagon",

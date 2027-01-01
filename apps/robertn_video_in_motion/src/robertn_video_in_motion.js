@@ -20,10 +20,11 @@ const RESTART_NAME = 'vimRestart';
 /* each checkbox: the tool's key, its text, and the picture and text beside it while it has the focus */
 const BOXES = {
     vimVideo: { key: 'video', text: () => t('Video in motion'), image: 'preview-video.png',
-        about: () => t('Videos keep playing while the car moves.') },
+        about: () => t('Lets passengers watch videos in motion') },
     vimOthers: { key: 'others', text: () => t('Other functions in motion'), image: 'preview-others.png',
-        about: () => t('Keyboard, address entry and full messages stay available.') }
+        about: () => t('Lets passengers type and read full messages in motion') }
 };
+const RESTART_ABOUT = { image: 'preview-restart.png', about: () => t('Restart the head unit to finish setup') };
 const PRESS_DEDUPE_MS = 400;
 const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
@@ -267,7 +268,7 @@ class VideoInMotionApp extends OnlineApp {
             this._write(name, 'Enabled', usable, () => this._components[name].setEnabled(usable));
             this._show(name, !pending);
         });
-        const { image, about } = BOXES[pending ? 'vimVideo' : this._focus];
+        const { image, about } = pending ? RESTART_ABOUT : BOXES[this._focus];
         this._cell(PREVIEW_NAME, 'Illustration', image, 'ResourceId');
         this._cell(PREVIEW_NAME, 'Description', about(), 'Text');
         let problem = '';

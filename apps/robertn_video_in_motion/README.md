@@ -1,6 +1,6 @@
 # Video in motion
 
-Keeps video usable while the car moves, for passengers, on iDrive 7.
+Lets passengers watch videos in motion, on iDrive 7.
 
 ![The app](docs/page.png)
 
@@ -13,8 +13,8 @@ for it: the [`video-in-motion`](../../native/video-in-motion) tool, installed
 with the app, applies it. The tool first runs after a restart of the head
 unit; until then the app shows **Restart pending** with **Restart now**.
 
-Only passengers should watch video while the car moves. Whether a screen the
-driver can see may show video while driving depends on the country.
+For passengers only. Whether a screen the driver can see may show video in
+motion depends on the country.
 
 ## Build and test
 

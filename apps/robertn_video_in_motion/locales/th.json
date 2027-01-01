@@ -8,8 +8,9 @@
   "words": {
     "Video in motion": "วิดีโอขณะรถเคลื่อนที่",
     "Other functions in motion": "ฟังก์ชันอื่นขณะรถเคลื่อนที่",
-    "Videos keep playing while the car moves.": "วิดีโอเล่นต่อขณะรถเคลื่อนที่",
-    "Keyboard, address entry and full messages stay available.": "แป้นพิมพ์ การป้อนที่อยู่ และข้อความฉบับเต็มยังใช้งานได้",
+    "Lets passengers watch videos in motion": "ให้ผู้โดยสารดูวิดีโอขณะรถเคลื่อนที่",
+    "Lets passengers type and read full messages in motion": "ให้ผู้โดยสารพิมพ์และอ่านข้อความฉบับเต็มขณะรถเคลื่อนที่",
+    "Restart the head unit to finish setup": "รีสตาร์ทเฮดยูนิตเพื่อตั้งค่าให้เสร็จ",
     "Restart pending": "รอรีสตาร์ท",
     "Restart now": "รีสตาร์ทเลย",
     "Restarting": "กำลังรีสตาร์ท",

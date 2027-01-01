@@ -113,6 +113,7 @@ async function until(what, f) {
     }
 }
 const { vimVideo: video, vimOthers: others, vimStatus: status, vimPreview: preview, vimRestart: restart } = byName;
+const beside = () => [preview.cells.Illustration, preview.cells.Description];
 const settled = () => new Promise((r) => setTimeout(r, 50));
 const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSelected];
 
@@ -124,6 +125,7 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     assert.strictEqual(status.cells.Text, 'Restart pending');
     assert.deepStrictEqual([video.visible, others.visible, restart.visible], [false, false, true]);
     assert.strictEqual(restart.cells.Text, 'Restart now');
+    assert.deepStrictEqual(beside(), ['preview-restart.png', 'Restart the head unit to finish setup']);
     restart.emit('action', {});
     restart.emit('action', {});
     await until('restarting', () => status.cells.Text === 'Restarting');
@@ -146,12 +148,11 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     assert.deepStrictEqual([video.cells.Text, others.cells.Text], ['Video in motion', 'Other functions in motion']);
 
     // the picture and text beside the list follow the focus
-    const beside = () => [preview.cells.Illustration, preview.cells.Description.slice(0, 6)];
-    assert.deepStrictEqual(beside(), ['preview-video.png', 'Videos']);
+    assert.deepStrictEqual(beside(), ['preview-video.png', 'Lets passengers watch videos in motion']);
     others.emit('focus', { row: 0, value: true });
     video.emit('focus', { row: 0, value: false });
     await settled();
-    assert.deepStrictEqual(beside(), ['preview-others.png', 'Keyboa']);
+    assert.deepStrictEqual(beside(), ['preview-others.png', 'Lets passengers type and read full messages in motion']);
 
     // one press, delivered as the raw event and as the component's action
     const press = (box) => {
@@ -178,7 +179,7 @@ const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSele
     tool.refuse = false;
 
     language('DEUTSCH');
-    await until('German', () => video.cells.Text === 'Video während der Fahrt');
+    await until('German', () => video.cells.Text === 'Video in Bewegung');
     language('ENGLISCH__UK');
 
     tool.status.state = 'unsupported';

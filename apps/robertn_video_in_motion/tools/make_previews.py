@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Robert Nisipeanu
-"""Draws the two preview pictures, in the style of Maps on cluster's
+"""Draws the preview pictures, in the style of Maps on cluster's
 (robertn_waze_cluster/tools/make_previews.py): python3 tools/make_previews.py"""
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -59,3 +59,9 @@ for row, (x, n) in enumerate(((278, 10), (298, 9), (338, 7))):
     for k in range(n):
         rect(x + k * 40.6, 188 + row * 44, 34, 34, 7, DIM, width=3)
 save(image, 'preview-others.png')
+
+image = pane()
+rect(248, 95, 461, 240, 22, width=7)
+draw.arc(box(423, 160, 110, 110), -30, 270, RED, 12 * S)
+draw.polygon([(i * S, j * S) for i, j in ((476, 142), (476, 190), (512, 166))], RED)
+save(image, 'preview-restart.png')

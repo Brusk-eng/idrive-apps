@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Robert Nisipeanu
-/* video-in-motion: keeps the HMI's two speed locks off while the car moves,
- * as the owner chose in the app (README.md).
+/* video-in-motion: keeps the HMI's two speed locks off in motion, as the
+ * owner chose in the app (README.md).
  *
  * The HMI has one speed-lock service (CHmiSpeedlockService) with a lock for
  * video and one for everything else, and a test-mode flag for each that

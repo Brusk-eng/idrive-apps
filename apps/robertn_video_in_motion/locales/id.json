@@ -6,10 +6,11 @@
     "id_ID"
   ],
   "words": {
-    "Video in motion": "Video saat berjalan",
-    "Other functions in motion": "Fungsi lain saat berjalan",
-    "Videos keep playing while the car moves.": "Video tetap diputar saat mobil berjalan.",
-    "Keyboard, address entry and full messages stay available.": "Papan ketik, input alamat, dan pesan lengkap tetap tersedia.",
+    "Video in motion": "Video saat bergerak",
+    "Other functions in motion": "Fungsi lain saat bergerak",
+    "Lets passengers watch videos in motion": "Memungkinkan penumpang menonton video saat bergerak",
+    "Lets passengers type and read full messages in motion": "Memungkinkan penumpang mengetik dan membaca pesan lengkap saat bergerak",
+    "Restart the head unit to finish setup": "Mulai ulang head unit untuk menyelesaikan penyiapan",
     "Restart pending": "Perlu mulai ulang",
     "Restart now": "Mulai ulang sekarang",
     "Restarting": "Memulai ulang",

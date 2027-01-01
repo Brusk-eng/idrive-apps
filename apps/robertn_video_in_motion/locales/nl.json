@@ -8,10 +8,11 @@
     "nl_BE"
   ],
   "words": {
-    "Video in motion": "Video tijdens het rijden",
-    "Other functions in motion": "Andere functies tijdens het rijden",
-    "Videos keep playing while the car moves.": "Video’s spelen door tijdens het rijden.",
-    "Keyboard, address entry and full messages stay available.": "Toetsenbord, adresinvoer en volledige berichten blijven beschikbaar.",
+    "Video in motion": "Video in beweging",
+    "Other functions in motion": "Andere functies in beweging",
+    "Lets passengers watch videos in motion": "Laat passagiers in beweging video’s kijken",
+    "Lets passengers type and read full messages in motion": "Laat passagiers in beweging typen en volledige berichten lezen",
+    "Restart the head unit to finish setup": "Herstart de headunit om de installatie te voltooien",
     "Restart pending": "Wacht op herstart",
     "Restart now": "Nu herstarten",
     "Restarting": "Herstarten",

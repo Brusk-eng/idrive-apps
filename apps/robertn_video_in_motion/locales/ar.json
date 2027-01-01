@@ -6,10 +6,11 @@
     "ar_AE"
   ],
   "words": {
-    "Video in motion": "الفيديو أثناء السير",
-    "Other functions in motion": "وظائف أخرى أثناء السير",
-    "Videos keep playing while the car moves.": "يستمر تشغيل الفيديو أثناء سير السيارة.",
-    "Keyboard, address entry and full messages stay available.": "تبقى لوحة المفاتيح وإدخال العنوان والرسائل الكاملة متاحة.",
+    "Video in motion": "الفيديو أثناء الحركة",
+    "Other functions in motion": "وظائف أخرى أثناء الحركة",
+    "Lets passengers watch videos in motion": "يتيح للركاب مشاهدة الفيديو أثناء الحركة",
+    "Lets passengers type and read full messages in motion": "يتيح للركاب الكتابة وقراءة الرسائل كاملةً أثناء الحركة",
+    "Restart the head unit to finish setup": "أعد تشغيل الوحدة الرئيسية لإكمال الإعداد",
     "Restart pending": "بانتظار إعادة التشغيل",
     "Restart now": "إعادة التشغيل الآن",
     "Restarting": "جارٍ إعادة التشغيل",

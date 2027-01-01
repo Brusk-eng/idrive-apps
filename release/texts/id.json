@@ -12,11 +12,11 @@
     "description": "Menampilkan peta CarPlay atau Android Auto di panel instrumen, dan di HUD jika Anda memilihnya. Pada mobil yang didukung, peta aktif dengan sendirinya setelah dipasang dan head unit dimulai ulang."
   },
   "video-in-motion": {
-    "title": "Video saat berjalan",
-    "description": "Berjalan di latar belakang untuk aplikasi Video saat berjalan dan dipasang bersamanya."
+    "title": "Video saat bergerak",
+    "description": "Berjalan di latar belakang untuk aplikasi Video saat bergerak dan dipasang bersamanya."
   },
   "robertn_video_in_motion": {
-    "title": "Video saat berjalan",
-    "description": "Memungkinkan penumpang menonton video saat mobil berjalan. Opsi kedua juga menjaga fungsi lain yang dikunci BMW tetap tersedia."
+    "title": "Video saat bergerak",
+    "description": "Memungkinkan penumpang menonton video saat bergerak. Opsi kedua juga menjaga fungsi lain yang dikunci BMW tetap tersedia."
   }
 }

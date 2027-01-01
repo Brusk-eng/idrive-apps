@@ -12,11 +12,11 @@
     "description": "Toont de CarPlay- of Android Auto-kaart in het instrumentpaneel en, als je dat kiest, op de HUD. Op ondersteunde auto's gaat hij vanzelf aan na de installatie en een herstart van de headunit."
   },
   "video-in-motion": {
-    "title": "Video tijdens het rijden",
-    "description": "Draait op de achtergrond voor de app Video tijdens het rijden en wordt ermee geïnstalleerd."
+    "title": "Video in beweging",
+    "description": "Draait op de achtergrond voor de app Video in beweging en wordt ermee geïnstalleerd."
   },
   "robertn_video_in_motion": {
-    "title": "Video tijdens het rijden",
-    "description": "Laat passagiers video kijken tijdens het rijden. Een tweede optie houdt ook andere functies beschikbaar die BMW vergrendelt."
+    "title": "Video in beweging",
+    "description": "Laat passagiers in beweging video’s kijken. Een tweede optie houdt ook andere functies beschikbaar die BMW vergrendelt."
   }
 }

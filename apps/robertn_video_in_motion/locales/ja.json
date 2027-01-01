@@ -6,10 +6,11 @@
     "ja_JP"
   ],
   "words": {
-    "Video in motion": "走行中のビデオ",
-    "Other functions in motion": "走行中のその他の機能",
-    "Videos keep playing while the car moves.": "走行中もビデオの再生が続きます。",
-    "Keyboard, address entry and full messages stay available.": "キーボード、住所入力、メッセージの全文表示を利用できます。",
+    "Video in motion": "移動中のビデオ",
+    "Other functions in motion": "移動中のその他の機能",
+    "Lets passengers watch videos in motion": "移動中に同乗者がビデオを視聴できます",
+    "Lets passengers type and read full messages in motion": "移動中に同乗者が文字入力やメッセージの全文表示を利用できます",
+    "Restart the head unit to finish setup": "セットアップを完了するにはヘッドユニットを再起動してください",
     "Restart pending": "再起動待ち",
     "Restart now": "今すぐ再起動",
     "Restarting": "再起動中",
