@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.11.15
+
 A moving map keeps up with the phone's 30 pictures a second: one that comes a
 little early or late is shown too. Update Maps on cluster too.
 
