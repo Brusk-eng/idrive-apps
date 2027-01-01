@@ -306,7 +306,9 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   picture moves both go in one turn of the GPU, the coding made for what the
   comparison is expected to find, and done again when it finds otherwise. The CPU only
   submits the work, places the tiles and writes them. Pictures that did not
-  change are found with one comparison and cost nothing more. Frames are read
+  change are found with one comparison and cost nothing more, and with the map
+  at rest so are those that differ from the exact picture shown by less than
+  `dirty_threshold`. Frames are read
   back only for what the CPU does: the exact picture of a map at rest, a small
   change among noise, several videos composed into one. The GPU code is loaded
   and compiled on a thread of its own when a client first asks for it, and
