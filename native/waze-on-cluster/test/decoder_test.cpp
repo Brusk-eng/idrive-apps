@@ -232,6 +232,16 @@ static void pictures()
     expect(all && count_prefix("scale") == before + 2,
            "pictures: none left for the references: one of them moves");
     expect(shows(got[0], 50) && shows(got[1], 51) && shows(got[2], 52), "pictures: the ones held kept as they came");
+    /* Moving one fails, then scaling into the one that frame's marking freed:
+     * two of the failures in a row that are the end. */
+    fake_va::scale_fault = {0, 2};
+    const size_t came = got.size();
+    bytes(access_unit(nullptr, false, 70));
+    expect(got.size() == came && !err.empty() && dec.failure().empty(), "pictures: a move that fails: that picture lost");
+    fake_va::scale_fault = {0, 1};
+    dec.picture_skipped([](const VideoFrame &) {}, &err);
+    expect(!dec.failure().empty(), "pictures: and counted with the failure after it");
+    err.clear();
     expect(count("overwritten") == 0 && err.empty(), "pictures: none decoded over one it refers to");
     free_all();
     /* What cannot be made is a failure, said once, and no picture is then
@@ -314,6 +324,67 @@ static void not_whole()
         r.feed(nullptr, false, 4);
         r.sequence(kCarPlay, 2, 5);
         expect(r.dec.decoding() && r.pictures == Contents({1, 2, 5, 6}), "driver errors: the next SPS starts again");
+        expect(count("context 1088x480") == 2 && r.dec.failure().empty(), "driver errors: in a context of its own");
+        fake_va::refuse_context = true;
+        r.feed(kAndroidAuto, true, 7);
+        fake_va::refuse_context = false;
+        expect(r.dec.failure().find("1280x720") != std::string::npos, "the engine not set up for a size it takes: a failure");
+    }
+    {
+        /* NAL units with others inside, as an RTP payload can hold: an SPS's
+         * PPS replaced after a slice by one of an SPS that is not there. */
+        Run r;
+        const auto nal = [&](const std::string &s) {
+            r.error.clear();
+            r.dec.feed_nal((const uint8_t *)s.data(), s.size(), r.sink(), &r.error);
+        };
+        Writer lost;
+        lost.ue(0).ue(9).u(1, 1).u(1, 0).ue(0).ue(0).ue(0).u(1, 0).u(2, 0).se(0).se(0).se(0).u(3, 0);
+        const std::string pps = lost.nal(0x68);
+        r.feed(kCarPlay, true, 1);
+        nal((access_unit(nullptr, false, 2) + pps).substr(4));
+        r.dec.feed_nal(nullptr, 0, r.sink(), &r.error, true);
+        expect(r.pictures == Contents({1, 2}), "a PPS after a slice: the slice keeps the one before");
+        nal(access_unit(nullptr, false, 3).substr(4));
+        r.dec.feed_nal(nullptr, 0, r.sink(), &r.error, true);
+        expect(r.pictures.size() == 2 && !r.error.empty(), "and the next slice has none");
+        r.feed(kCarPlay, true, 4);
+        nal((access_unit(nullptr, false, 5) + parameter_sets("64x64") + access_unit(nullptr, true, 6)).substr(4));
+        r.dec.feed_nal(nullptr, 0, r.sink(), &r.error, true);
+        expect(r.pictures == Contents({1, 2, 4, 5, 6}) && count("scale 0,0,64,64 1088x480") == 1 && r.error.empty(),
+               "two sequences in one unit: each picture in its own");
+    }
+    {
+        /* More slices than are taken: the picture of the others, told so. */
+        Run r;
+        r.feed(kCarPlay, true, 1);
+        std::string au = access_unit(nullptr, false, 2);
+        for (uint32_t i = 1; i < 9000; i++) {
+            Writer s;
+            s.ue(1 + i % 1999).ue(5).ue(0).u(4, 1).u(2, 0).u(1, 0).ue(0).se(0);
+            au += s.slice(0x41, 2);
+        }
+        r.bytes(au);
+        expect(r.pictures == Contents({1, 2}) && r.corrupted.back() == VideoFrame::kDamaged, "more slices than are taken");
+    }
+    {
+        /* Values the driver is not to get: a QP past 51, long-term indexes
+         * past the references there are. */
+        Run r;
+        r.feed(kCarPlay, true, 1);
+        const auto slice = [](int32_t qp, unsigned op, uint32_t index) {
+            Writer s;
+            s.ue(0).ue(5).ue(0).u(4, 1).u(2, 0).u(1, op != 0);
+            if (op)
+                s.ue(op).ue(index).ue(0);
+            return s.ue(0).se(qp).slice(0x41, 9);
+        };
+        for (const std::string &s : {slice(26, 0, 0), slice(-27, 0, 0), slice(0, 6, 1), slice(0, 2, 1), slice(0, 4, 2), slice(0, 1, 16)}) {
+            r.bytes(s);
+            expect(r.pictures.size() == 1 && !r.error.empty(), "a value out of range: no picture");
+        }
+        r.bytes(slice(25, 6, 0));
+        expect(r.pictures == Contents({1, 9}) && r.error.empty(), "the largest in range");
     }
     {
         /* What the engine does not decode, with the reason. */
@@ -326,8 +397,18 @@ static void not_whole()
         groups.ue(0).ue(0).u(1, 0).u(1, 0).ue(1).ue(0).ue(0).ue(0);
         r.bytes(whole + groups.nal(0x68) + access_unit(nullptr, true, 1));
         expect(r.frames.empty() && r.error.find("slice groups") != std::string::npos, "refused: slice groups");
+        r.feed("16x14", true, 1);
+        expect(r.frames.empty() && r.error.find("16x16 at least") != std::string::npos && r.dec.failure().empty(), "refused: too small");
         r.sequence(kCarPlay, 2, 3);
         expect(r.pictures == Contents({3, 4}) && r.error.empty(), "refused: and on with one it does");
+        r.sequence("16x16", 2, 5);
+        expect(r.pictures == Contents({3, 4, 5, 6}) && count("scale 0,0,16,16 1088x480") == 2, "the smallest");
+        r.dec.set_part(OutputPart{0, 0, 544, 480, 272, 240});
+        r.feed(nullptr, false, 7);
+        r.dec.set_part(OutputPart());
+        r.dec.set_layout(LayoutCrop{SourceCrop{16, 16, 0, 0, 16, 2}, 64, 32, {}});
+        r.feed(nullptr, false, 8);
+        expect(r.pictures == Contents({3, 4, 5, 6, 7, 8}) && count("scale 0,0,16,16 1088x480") == 4, "a part or a layout of less: whole");
     }
     {
         /* Parameter sets that did not arrive, and ones that change alone. */
@@ -433,6 +514,27 @@ int main()
             r.bytes(slice(6, (2 * i + 2) % 16 - i % 16 + (i > 15 ? 16 : 0), 4 * (i + 1) - 2, (uint8_t)(12 + 2 * i)));
         }
         expect(r.pictures == Contents({1, 2, 3, 11, 12, 13}) && r.held.back() == 17, "display order: in order, each after as many");
+        {
+            /* Another size without B slices: decoding order again; so is
+             * what comes after a sequence given up. */
+            Run other("", 0, 640, 352);
+            other.bytes(sets + slice(7, 0, 0, 1));
+            other.bytes(slice(6, 1, 2, 2));
+            other.bytes(sets + slice(7, 0, 0, 3));
+            expect(other.dec.display_order(), "display order again");
+            other.feed(kCarPlay, true, 4);
+            other.feed(nullptr, false, 5);
+            expect(!other.dec.display_order() && other.pictures == Contents({1, 2, 3, 4, 5}) && other.held.back() == 0,
+                   "another size without B frames: decoding order");
+            other.bytes(sets + slice(7, 0, 0, 6));
+            other.bytes(slice(6, 1, 2, 7));
+            other.bytes(sets + slice(7, 0, 0, 8));
+            expect(other.dec.display_order(), "display order once more");
+            fake_va::decode_fault.times = Decoder::kFailLimit;
+            for (int i = 0; i < Decoder::kFailLimit; i++)
+                other.bytes(slice(5, 1, 4, 9));
+            expect(!other.dec.decoding() && !other.dec.display_order(), "a sequence given up: decoding order");
+        }
         r.dec.flush(r.sink());
         expect(r.pictures.size() == 22 && std::is_sorted(r.pictures.begin(), r.pictures.end()), "display order: the rest at the end");
         expect(!r.dec.display_order(), "display order: a new stream starts in decoding order");

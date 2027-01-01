@@ -185,8 +185,7 @@ std::string VideoProducer::probe_report() const
         std::lock_guard<std::mutex> lock(frame_mutex_);
         char line[512];
         std::snprintf(line, sizeof line,
-                      "vpp: %lld us a picture (max %lld) waiting for the GPU to decode and scale it and copy it for the CPU, "
-                      "and for its decode unless src_crop's check waited for it\n"
+                      "vpp: %lld us a picture (max %lld) waiting for the GPU to decode and scale it and copy it for the CPU\n"
                       "packing: %u bits a level, %lld us a picture (max %lld) to compare with the last and pack; "
                       "%llu pictures the same as the last, not packed\n"
                       "backlog: the oldest packet waiting %lld ms, the longest wait %lld ms; %llu frames decoded "
@@ -788,8 +787,9 @@ void VideoProducer::sample_last(int64_t now_ms)
 {
     if (!unseen_ || now_ms - sampled_ms_ < kSampleMs)
         return;
-    const std::shared_ptr<const cr::Picture> p = unseen_;
-    sample_picture(*p, now_ms);
+    const std::shared_ptr<const cr::Picture> p = std::move(unseen_);
+    if (p->set == decoder_.pictures())   /* else of a set that is gone */
+        sample_picture(*p, now_ms);
 }
 
 void VideoProducer::on_frame(const VideoFrame &f, bool late, int64_t now_ms)

@@ -20,7 +20,7 @@ const VAStatus kVaDecodingError = 0x17;   /* VA_STATUS_ERROR_DECODING_ERROR */
 const unsigned kVaNone = 0xffffffff;      /* VA_INVALID_ID */
 
 enum {
-    kVaProfileNone = -1, kVaProfileMain = 6, kVaProfileHigh = 7, kVaProfileConstrainedBaseline = 13,
+    kVaProfileNone = -1, kVaProfileHigh = 7,
     kVaVld = 1, kVaVideoProc = 10,                    /* entry points */
     kVaAttribRtFormat = 0, kVaAttribSliceMode = 6,    /* of a config */
     kVaYuv420 = 1, kVaSliceModeNormal = 1, kVaProgressive = 1,

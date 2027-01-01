@@ -88,6 +88,8 @@ std::string sps_unfit(const SpsInfo &s)
         return "lossless video";
     if (s.width_in_mbs > 256 || s.height_in_mbs > 256)
         return std::to_string(s.width) + "x" + std::to_string(s.height) + " pictures: 4096x4096 at most";
+    if (s.width < kMinSize || s.height < kMinSize)
+        return std::to_string(s.width) + "x" + std::to_string(s.height) + " pictures: 16x16 at least";
     return std::string();
 }
 
@@ -215,6 +217,7 @@ bool parse_slice(const uint8_t *nal, size_t len, const SpsInfo &sps, const PpsIn
                 return false;
         }
     }
+    const uint32_t max_frame_num = 1u << sps.log2_max_frame_num;
     for (int l = 0; l < lists; l++) {
         bool modified;
         if (!flag(b, &modified))
@@ -225,7 +228,8 @@ bool parse_slice(const uint8_t *nal, size_t len, const SpsInfo &sps, const PpsIn
                 return false;
             if (c.op == 3)
                 break;
-            if (s.changes[l] == SliceHeader::kMaxChanges || !b.ue(&c.value))
+            if (s.changes[l] == SliceHeader::kMaxChanges || !b.ue(&c.value) ||
+                c.value >= (c.op == 2 ? sps.max_num_ref_frames : max_frame_num))
                 return false;
             s.change[l][s.changes[l]++] = c;
         }
@@ -256,13 +260,19 @@ bool parse_slice(const uint8_t *nal, size_t len, const SpsInfo &sps, const PpsIn
                     break;
                 if (s.marks == SliceHeader::kMaxMarks || (m.op != 5 && !b.ue(&m.a)) || (m.op == 3 && !b.ue(&m.b)))
                     return false;
+                /* A difference of picture numbers; else a long-term index,
+                 * for 4 how many of them. */
+                const uint32_t frames = sps.max_num_ref_frames;
+                if (m.op == 1 || m.op == 3 ? m.a >= max_frame_num || (m.op == 3 && m.b >= frames)
+                                           : m.op == 4 ? m.a > frames : m.op != 5 && m.a >= frames)
+                    return false;
                 s.mark[s.marks++] = m;
             }
         }
     }
     if (pps.cabac && lists && !ue_to(b, 2, &s.cabac_init_idc))
         return false;
-    if (!se_in(b, -87, 87, &s.qp_delta))
+    if (!se_in(b, -26 - pps.init_qp, 25 - pps.init_qp, &s.qp_delta))   /* a QP of 0 to 51 */
         return false;
     if (pps.deblocking_control) {
         if (!ue_to(b, 2, &s.disable_deblocking) ||

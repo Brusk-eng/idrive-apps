@@ -17,6 +17,11 @@
 
 namespace woc {
 
+/* The least the scaler takes of a picture in each direction (FIRMWARE: its
+ * VASurfaceAttribMinWidth and MinHeight; the video engine and the copy take
+ * one macroblock too, seen on the unit's driver). */
+const uint32_t kMinSize = 16;
+
 /* Why the unit's video engine cannot decode the sequence; empty: it can. */
 std::string sps_unfit(const SpsInfo &sps);
 

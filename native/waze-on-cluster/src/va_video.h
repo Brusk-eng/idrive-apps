@@ -56,6 +56,8 @@ public:
 
     /* Pictures of w x h, whole macroblocks, from now on. */
     bool set_up(uint32_t w, uint32_t h, std::string *why);
+    /* No more pictures until set_up. */
+    void close();
     std::shared_ptr<Surface> surface(uint32_t w, uint32_t h, std::string *why);
     /* One that pictures of its size, and no others, are copied into from now
      * on. */

@@ -77,7 +77,7 @@ VaVideo::~VaVideo()
     if (va_)
         vaTerminate(va_);
     if (fd_ >= 0)
-        close(fd_);
+        ::close(fd_);
 }
 
 bool VaVideo::open(const char *dev, std::string *why)
@@ -105,11 +105,16 @@ bool VaVideo::open(const char *dev, std::string *why)
                    vaCreateContext(va_, scale_config_, 352, 288, kVaProgressive, nullptr, 0, &scale_), why);
 }
 
-bool VaVideo::set_up(uint32_t w, uint32_t h, std::string *why)
+void VaVideo::close()
 {
     if (decode_ != kVaNone)
         vaDestroyContext(va_, decode_);
     decode_ = kVaNone;
+}
+
+bool VaVideo::set_up(uint32_t w, uint32_t h, std::string *why)
+{
+    close();
     return !failed("vaCreateContext for H.264",
                    vaCreateContext(va_, decode_config_, (int)w, (int)h, kVaProgressive, nullptr, 0, &decode_), why);
 }

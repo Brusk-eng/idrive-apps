@@ -161,6 +161,8 @@ const char *part_unfit(const OutputPart &p, uint32_t fw, uint32_t fh, uint32_t p
     /* scaled is the part's rect of the picture, not of the output */
     uint32_t x, y, w, h;
     part_rect(0, 0, pw, ph, fw, fh, p, &x, &y, &w, &h);
+    if (w < kMinSize || h < kMinSize)
+        return "less than 16x16 of the picture";
     if (w > (uint64_t)p.dw * Decoder::kMaxPartScale || h > (uint64_t)p.dh * Decoder::kMaxPartScale)
         return "more than 8 times smaller than its rect";
     return nullptr;
@@ -194,15 +196,25 @@ struct Decoded {
 }  // namespace
 
 struct Decoder::State {
-    struct Sps {
+    /* A parameter set as it came; sent again unchanged, the same one stays. */
+    template <typename Info>
+    struct Set {
         std::vector<uint8_t> nal;
-        SpsInfo info;
+        Info info;
     };
+    typedef Set<SpsInfo> Sps;
+    typedef Set<PpsInfo> Pps;
+    /* With the sets in force where it is in the access unit. */
     struct Slice {
         SliceHeader h;
+        std::shared_ptr<const Pps> pps;
+        std::shared_ptr<const Sps> sps;
         const uint8_t *nal;
         size_t len;
     };
+    /* More in an access unit are left out: one for each macroblock of
+     * 1920x1088, which the driver takes, and 32 MB here. */
+    static const size_t kMaxSlices = 8192;
 
     VaVideo va;   /* first: what the others hold goes before it */
     uint32_t out_w = 0, out_h = 0;   /* requested; 0 = the stream's size */
@@ -222,7 +234,7 @@ struct Decoder::State {
     uint32_t given = 0;              /* access units taken; each frame has its own's number */
 
     std::map<uint32_t, std::shared_ptr<const Sps>> sps;
-    std::map<uint32_t, PpsInfo> pps;
+    std::map<uint32_t, std::shared_ptr<const Pps>> pps;
 
     /* The sequence; valid while `running`. */
     bool running = false;
@@ -269,7 +281,19 @@ struct Decoder::State {
 
     void access_unit(const AccessUnit &au, const FrameSink &cb);
     bool decode(const AccessUnit &au, size_t from, size_t to, const FrameSink &cb);
-    bool start(const std::shared_ptr<const Sps> &s);
+    bool start(const std::shared_ptr<const Sps> &s, bool b);
+    template <typename Info>
+    static void keep(std::map<uint32_t, std::shared_ptr<const Set<Info>>> *sets, const Info &info, const uint8_t *nal,
+                     size_t len)
+    {
+        auto &known = (*sets)[info.id];
+        if (known && known->nal.size() == len && memcmp(known->nal.data(), nal, len) == 0)
+            return;
+        const auto s = std::make_shared<Set<Info>>();
+        s->nal.assign(nal, nal + len);
+        s->info = info;
+        known = s;
+    }
     void stop();
     std::shared_ptr<Surface> free_surface();
     std::shared_ptr<cr::Picture> free_picture();
@@ -319,12 +343,19 @@ struct Decoder::State {
     }
 };
 
+/* The sequence ends, and with it all it had of the driver: the next starts
+ * in a context and surfaces of its own, in decoding order. */
 void Decoder::State::stop()
 {
     running = false;
     waiting.clear();
     late = Decoded();
     refs.clear();
+    pool.clear();
+    pics.reset();
+    va.close();
+    coded_w = coded_h = 0;
+    reorder = display_order = false;
 }
 
 void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
@@ -353,21 +384,17 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
         case 7: {
             if (sps_sink && *sps_sink)
                 (*sps_sink)(nal, len);
-            const auto s = std::make_shared<Sps>();
-            if (!parse_sps(nal, len, &s->info)) {
+            SpsInfo s;
+            if (parse_sps(nal, len, &s))
+                keep(&sps, s, nal, len);
+            else
                 fail("an SPS that cannot be read");
-                break;
-            }
-            s->nal.assign(nal, nal + len);
-            auto &known = sps[s->info.id];
-            if (!known || known->nal != s->nal)
-                known = s;
             break;
         }
         case 8: {
             PpsInfo p;
             if (parse_pps(nal, len, &p))
-                pps[p.id] = p;
+                keep(&pps, p, nal, len);
             else
                 fail("a PPS that cannot be read");
             break;
@@ -375,14 +402,18 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
         case 1:
         case 5: {
             uint32_t id;
-            if (!slice_pps_id(nal, len, &id) || !pps.count(id) || !sps.count(pps[id].sps_id)) {
+            const auto p = slice_pps_id(nal, len, &id) ? pps.find(id) : pps.end();
+            const auto s = p != pps.end() ? sps.find(p->second->info.sps_id) : sps.end();
+            if (s == sps.end() || slices.size() == kMaxSlices) {
                 unreadable = true;
                 break;
             }
             slices.emplace_back();
-            slices.back().nal = nal;
-            slices.back().len = len;
-            slices.back().h.pps_id = id;
+            Slice &n = slices.back();
+            n.pps = p->second;
+            n.sps = s->second;
+            n.nal = nal;
+            n.len = len;
             break;
         }
         }
@@ -394,8 +425,8 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
     size_t from = 0;
     for (size_t i = 0; i < slices.size(); i++) {
         Slice &s = slices[i];
-        const PpsInfo &p = pps[s.h.pps_id];
-        const SpsInfo &sq = sps[p.sps_id]->info;
+        const PpsInfo &p = s.pps->info;
+        const SpsInfo &sq = s.sps->info;
         std::string unfit = sps_unfit(sq);
         if (unfit.empty() && p.slice_groups > 1)
             unfit = std::to_string(p.slice_groups) + " slice groups";
@@ -410,7 +441,8 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
             s.len = 0;   /* as one that did not arrive */
             continue;
         }
-        if (slices[from].len && i > from && other_picture(slices[from].h, s.h)) {
+        const Slice &f = slices[from];
+        if (f.len && i > from && (f.sps != s.sps || f.pps != s.pps || other_picture(f.h, s.h))) {
             ok = decode(au, from, i, cb) && ok;
             from = i;
         } else if (!slices[from].len) {
@@ -435,23 +467,25 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
     }
 }
 
-/* Pictures of s from now on. */
-bool Decoder::State::start(const std::shared_ptr<const Sps> &s)
+/* Pictures of s from now on; b: its first access unit has B slices. */
+bool Decoder::State::start(const std::shared_ptr<const Sps> &s, bool b)
 {
     const SpsInfo &i = s->info;
     const uint32_t w = i.width_in_mbs * 16, h = i.height_in_mbs * 16;
     if (!running || w != coded_w || h != coded_h) {
-        refs.clear();
-        wait_key = true;
-        if (w != coded_w || h != coded_h) {
-            pool.clear();
-            coded_w = coded_h = 0;
-            std::string why;
-            if (!va.set_up(w, h, &why))
-                return fail(why);
-            coded_w = w;
-            coded_h = h;
+        if (running) {
+            const bool before = display_order;
+            stop();
+            reorder = display_order = b;
+            if (before != b)
+                log_info("decoder: output in %s order from this sequence", b ? "display" : "decoding");
         }
+        wait_key = true;
+        std::string why;
+        if (!va.set_up(w, h, &why))
+            return broken("the video engine not set up for " + std::to_string(w) + "x" + std::to_string(h) + ": " + why);
+        coded_w = w;
+        coded_h = h;
     }
     running = true;
     active = s;
@@ -502,11 +536,11 @@ std::shared_ptr<cr::Picture> Decoder::State::free_picture()
 bool Decoder::State::decode(const AccessUnit &au, size_t from, size_t to, const FrameSink &cb)
 {
     const SliceHeader &first = slices[from].h;
-    const PpsInfo &p = pps[first.pps_id];
-    const std::shared_ptr<const Sps> &s = sps[p.sps_id];
+    const PpsInfo &p = slices[from].pps->info;
+    const std::shared_ptr<const Sps> &s = slices[from].sps;
     if (!running || s != active) {
         drain(0, cb);
-        if (!start(s))
+        if (!start(s, au.b))
             return false;
     }
     bool intra = true;
@@ -679,7 +713,7 @@ Output Decoder::State::output(uint32_t n)
             layout_due[k] = false;
         }
         const LayoutCrop &l = layout[k];
-        if (!o.layout && l.set() && l.crop.applies(s.width, s.height)) {
+        if (!o.layout && l.set() && l.crop.applies(s.width, s.height) && l.crop.w >= kMinSize && l.crop.h >= kMinSize) {
             o.x = s.crop_x + l.crop.x;
             o.y = s.crop_y + l.crop.y;
             o.rw = l.crop.w;
@@ -775,7 +809,8 @@ bool Decoder::State::make(const Decoded &decoded, const Output &o, const FrameSi
     if (!wait(&d))
         return false;
     wait_us.add(now_us() - t0);
-    gpu_failed = 0;
+    if (pic)
+        gpu_failed = 0;
     VideoFrame f = frame(d, o);
     f.missed = !pic;
     f.picture = pic;
@@ -924,7 +959,6 @@ void Decoder::flush(const FrameSink &cb)
     s.stop();
     s.sps.clear();
     s.pps.clear();
-    s.reorder = s.display_order = false;
     s.error.clear();
 }
 

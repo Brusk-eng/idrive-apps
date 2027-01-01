@@ -42,9 +42,9 @@ struct Fault {
     int after = 0, times = 0;
 };
 extern Fault scale_fault, decode_fault;
-/* No surfaces can be made; none that are shared (their handles); no look at
+/* The video engine cannot be set up; no surfaces can be made; none that are shared (their handles); no look at
  * one; the picture of this content has errors. */
-extern bool refuse_surfaces, refuse_shared, blind;
+extern bool refuse_context, refuse_surfaces, refuse_shared, blind;
 extern uint8_t damaged;
 /* Every picture but one of content 127 has something in it: the left half
  * of its upper rows light. */

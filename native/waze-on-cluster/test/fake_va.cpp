@@ -17,7 +17,7 @@
 namespace fake_va {
 
 std::vector<std::string> calls, refs;
-bool keep_refs = false, refuse_surfaces = false, refuse_shared = false, blind = false, patterned = false;
+bool keep_refs = false, refuse_context = false, refuse_surfaces = false, refuse_shared = false, blind = false, patterned = false;
 Fault scale_fault, decode_fault;
 uint8_t damaged = 0;
 
@@ -349,9 +349,10 @@ VAStatus vaDestroyConfig(VADisplay, VAConfigID) { return 0; }
 VAStatus vaCreateContext(VADisplay, VAConfigID config, int w, int h, int, VASurfaceID *, int, VAContextID *id)
 {
     *id = config;
-    if (config == kVaVld)
-        calls.push_back("context " + size((uint32_t)w, (uint32_t)h));
-    return 0;
+    if (config != kVaVld)
+        return 0;
+    calls.push_back("context " + size((uint32_t)w, (uint32_t)h));
+    return refuse_context;
 }
 VAStatus vaDestroyContext(VADisplay, VAContextID) { return 0; }
 

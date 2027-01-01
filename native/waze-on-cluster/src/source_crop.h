@@ -79,11 +79,9 @@ inline const char *parse_source_crop(const std::string &text, SourceCrop *out)
     return nullptr;
 }
 
-/* One decoded picture's visible rect, *x,*y,*w,*h as the decoder set it:
- * replaced by the crop's rect inside it when the picture is SW x SH, else
- * left as it is. Decided per picture, so a stream of another size that
- * follows (a compatible sequence the decoder does not restart for) is never
- * cropped. Returns whether it applied. */
+/* A decoded picture's visible rect, *x,*y,*w,*h: replaced by the crop's rect
+ * inside it when the picture is SW x SH, else left as it is. Returns whether
+ * it applied. */
 template <typename T>
 inline bool crop_picture(const SourceCrop &c, T *x, T *y, T *w, T *h)
 {
