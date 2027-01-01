@@ -294,8 +294,9 @@ private:
      * on_frame. Under decode_mutex_. */
     void on_decoded(const VideoFrame &f);
     /* How long the decode thread waits for a packet: the earlier of late
-     * picture pacing and RTP AU idle flush (-1: none). */
-    int decode_wait_ms() const;
+     * picture pacing and RTP AU idle flush (-1: none). Also while the access
+     * unit's packets are still coming: they do not wake it (receive). */
+    int64_t decode_wait_us() const;
     int late_wait_ms(int64_t now_ms) const;
     /* Flushes an open RTP VCL access unit after kAuIdleFlushMs of packet idle. */
     void flush_rtp_au(int64_t now_ms);
@@ -348,6 +349,7 @@ private:
     bool decoder_up_ = false, fifo_up_ = false, udp_up_ = false, avb_up_ = false;
     bool decoding_ = false;          /* the decoder held a sequence after the last feed */
     bool rtp_au_open_ = false;       /* decode thread: rtp_.has_open_vcl_au() */
+    int64_t rtp_last_us_ = -1;       /* decode thread: the unfinished access unit's last packet's arrival; -1: none */
     const PacketQueue::Packet *packet_ = nullptr;   /* the datagram being depacketised */
     const char *feed_source_ = "fifo";   /* the source of the bytes being fed */
     bool wake_decode_ = false;       /* current decode_mutex_ holder is off decode_thread_ */

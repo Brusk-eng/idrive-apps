@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Receiving the phone's map takes less of the head unit's processor.
+
 ## 0.21.15
 
 A moving map keeps up with the phone's 30 pictures a second: one that comes a
