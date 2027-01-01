@@ -3,6 +3,8 @@
 ## Unreleased
 
 Receiving the phone's map takes less of the head unit's processor.
+A moving map takes less of the head unit's processor, also while the HUD map
+is on or another app reads the map's pictures.
 
 ## 0.21.15
 
