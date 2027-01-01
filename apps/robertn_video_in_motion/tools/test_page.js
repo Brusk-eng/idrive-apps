@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Robert Nisipeanu
+'use strict';
+/* The app against an SDK built from its own page description and a stand-in
+ * for the tool's socket: node tools/test_page.js */
+const assert = require('assert');
+const EventEmitter = require('events');
+const fs = require('fs');
+const Module = require('module');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const HERE = path.join(__dirname, '..');
+const RHMI = path.join(HERE, 'package', 'rhmiData');
+const UI = JSON.parse(fs.readFileSync(path.join(RHMI, 'uiDescriptions', 'ID7', 'uiDescription.json'), 'utf8'));
+const XML = fs.readFileSync(path.join(RHMI, 'uiDescriptions', 'ID7', 'application.xml'), 'utf8');
+const APP = JSON.parse(fs.readFileSync(path.join(RHMI, 'application.json'), 'utf8'));
+const { SOCKET } = require('../src/control.js');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vim-page-'));
+const sock = path.join(dir, 's');
+const connect = net.connect;
+net.connect = (p) => connect.call(net, p === SOCKET ? sock : p);
+const exit = process.exit.bind(process);
+
+/* ---- the tool ---- */
+const tool = {
+    status: { ev: 'status', state: 'starting', video: 1, others: 0 },
+    got: [],
+    clients: new Set(),
+    refuse: false,
+    tell() { this.clients.forEach((s) => s.write(`${JSON.stringify(this.status)}\n`)); },
+    start() {
+        this.server = net.createServer((s) => {
+            this.clients.add(s);
+            s.on('close', () => this.clients.delete(s));
+            s.on('error', () => {});
+            s.write(`${JSON.stringify(this.status)}\n`);
+            s.on('data', (d) => {
+                const m = JSON.parse(d);
+                this.got.push(m);
+                if (!this.refuse) ['video', 'others'].forEach((k) => { if (k in m) this.status[k] = m[k]; });
+                this.tell();
+            });
+        });
+        return new Promise((r) => this.server.listen(sock, r));
+    },
+    stop() {
+        this.clients.forEach((s) => s.destroy());
+        return new Promise((r) => this.server.close(r));
+    }
+};
+
+/* ---- the HMI and the SDK ---- */
+class Component extends EventEmitter {
+    constructor(id, d) {
+        super();
+        Object.assign(this, { id, type: d.type, enabled: true, visible: d.properties && d.properties.Visible ? d.properties.Visible.value === 1 : true });
+        this.cells = {};
+        if (d.type === 'label') this.setEnabled = undefined;    // the HMI greys no label
+    }
+    getId() { return this.id; }
+    setValue(row, cell, value) { assert.strictEqual(row, 0); this.cells[cell] = value; return Promise.resolve(); }
+    setEnabled(v) { this.enabled = v; return Promise.resolve(); }
+    setVisible(v) { this.visible = v; return Promise.resolve(); }
+    updateResources() { return Promise.resolve(); }
+}
+const byName = {};
+Object.values(UI.containers).forEach((c) => {
+    byName[c.name] = new Component(1, c);
+    Object.keys(c.components).forEach((id) => {
+        assert.ok(XML.includes(`<component id="${id}" type="${c.components[id].type}"`), `application.xml has component ${id}`);
+        byName[c.components[id].name] = new Component(id, c.components[id]);
+    });
+});
+const rhmi = Object.assign(new EventEmitter(), {
+    getByName: (n) => byName[n],
+    mapEntryState: () => Promise.resolve(),
+    openEntryState: () => Promise.resolve()
+});
+const entry = { getDescription: () => APP.application.entryPoints[0], init: () => Promise.resolve(), setAvailability: () => Promise.resolve() };
+let app;
+class OnlineApp extends EventEmitter {
+    constructor() {
+        super();
+        app = this;
+        Object.assign(this, { rhmiApplication: rhmi, appDescription: APP, startReason: 'ENTRY_POINT', _appStatusService: {}, reports: [] });
+        ['registerActive', 'registerInactive', 'registerHmiVisible', 'unregisterHmiVisible'].forEach((n) => { this[n] = () => this.reports.push(n); });
+    }
+    start() { setImmediate(() => this.emit('initialized')); return Promise.resolve(); }
+    initialized() { this._initialized = true; return Promise.resolve(); }
+    getEntryPoints() { return [entry]; }
+    destroyBundles() { return Promise.resolve(); }
+}
+let language;
+const builders = { buildTypedProxy: () => Promise.resolve({ init: () => Promise.resolve(), waitUntilAvailable: () => Promise.resolve(),
+    currentDisplayLanguage: { subscribe: (f) => { language = f; return Promise.resolve(); }, getValue: () => Promise.resolve('ENGLISCH__UK') } }) };
+const log = { info() {}, warn() {}, error(m) { throw new Error(m); } };
+const SDK = { 'oap-sdk/src/core/OnlineApp.js': OnlineApp, 'oap-sdk/src/logging/logging': { getSDKLogger: () => log }, 'oap-sdk/src/someip/someipBuilders': builders };
+const load = Module._load;
+Module._load = (id, ...rest) => SDK[id] || load.call(Module, id, ...rest);
+
+async function until(what, f) {
+    for (let i = 0; !f(); i += 1) {
+        assert.ok(i < 300, `never: ${what}`);
+        await new Promise((r) => setTimeout(r, 10));
+    }
+}
+const { vimVideo: video, vimOthers: others, vimStatus: status } = byName;
+const ticks = () => [video.cells.eParam_RowSelected, others.cells.eParam_RowSelected];
+
+(async () => {
+    require('../src/robertn_video_in_motion.js');
+
+    await until('the page says the tool needs a restart', () => status.visible);
+    assert.strictEqual(status.cells.Text, 'Available after a head unit restart');
+    assert.deepStrictEqual([video.enabled, others.enabled], [false, false]);
+
+    await tool.start();
+    await until('the tool is starting', () => status.cells.Text === 'Starting…');
+    tool.status.state = 'active';
+    tool.tell();
+    await until('the status line goes', () => !status.visible);
+    assert.deepStrictEqual(ticks(), [true, false]);
+    assert.deepStrictEqual([video.enabled, others.enabled], [true, true]);
+    assert.deepStrictEqual([video.cells.Text, others.cells.Text], ['Video while driving', 'Other locked functions while driving']);
+
+    // one press, delivered as the component's action and as the raw event
+    others.emit('action', {});
+    rhmi.emit('userEvent', { eventType: 'ACTION', sourceId: others.getId() });
+    await until('the other locks are ticked', () => ticks()[1] === true);
+    assert.deepStrictEqual(tool.got, [{ cmd: 'set', others: 1 }]);
+
+    // a refused choice: the HMI ticked the box itself, the answer unticks it
+    tool.refuse = true;
+    video.cells.eParam_RowSelected = false;
+    video.emit('action', {});
+    await until('the refused box is ticked again', () => ticks()[0] === true);
+    tool.refuse = false;
+
+    language('DEUTSCH');
+    await until('German', () => video.cells.Text === 'Video während der Fahrt');
+    language('ENGLISCH__UK');
+
+    tool.status.state = 'unsupported';
+    tool.tell();
+    await until('unsupported', () => status.visible && status.cells.Text === 'Not supported on this head unit');
+    assert.strictEqual(video.enabled, false);
+
+    // hidden: no connection; shown again: connected
+    rhmi.emit('applicationStackChanged', { OTHER: 1 });
+    await until('disconnected', () => tool.clients.size === 0);
+    rhmi.emit('applicationStackChanged', { ROOT_APP: 1 });
+    await until('connected again', () => tool.clients.size === 1);
+    assert.deepStrictEqual(app.reports.slice(-4), ['unregisterHmiVisible', 'registerInactive', 'registerActive', 'registerHmiVisible']);
+
+    // every language has every text, and the generated files match locales/
+    const gen = require('./gen_locales.js');
+    assert.strictEqual(fs.readFileSync(gen.OUT, 'utf8'), gen.source(), 'src/locales.js is current');
+    const words = Object.keys(gen.read()[0].words).sort();
+    gen.read().forEach((l) => assert.deepStrictEqual(Object.keys(l.words).sort(), words, l.code));
+    const texts = gen.texts();
+    Object.keys(texts).forEach((n) => assert.deepStrictEqual(JSON.parse(fs.readFileSync(
+        path.join(RHMI, 'variantGroups', 'Common', 'texts', n), 'utf8')), texts[n], n));
+
+    const exited = new Promise((r) => { process.exit = r; });
+    app.emit('shutdown');
+    assert.strictEqual(await exited, 0);
+    await tool.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+    console.log('ok    the page');
+    exit(0);
+})().catch((e) => { console.error(e); exit(1); });

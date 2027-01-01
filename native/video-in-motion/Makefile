@@ -26,10 +26,11 @@ $(BUILD)/host/fake_hmi: test/fake_hmi.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=c++14 -O1 -fcf-protection=none -Wall -Wextra -Werror -o $@ $<
 
+# The unit's loader is in /lib; it has no /lib64.
 target:
 	docker run --rm --init --platform linux/amd64 --user "$$(id -u):$$(id -g)" -v "$(CURDIR):/w" -w /w \
 		"$$(make -s -C ../cluster-render image)" \
-		sh -c 'mkdir -p $(BUILD)/target && gcc $(CFLAGS) -s -o $(BUILD)/target/video-in-motion src/video-in-motion.c'
+		sh -c 'mkdir -p $(BUILD)/target && gcc $(CFLAGS) -s -Wl,--dynamic-linker=/lib/ld-linux-x86-64.so.2 -o $(BUILD)/target/video-in-motion src/video-in-motion.c'
 
 clean:
 	rm -rf $(BUILD)

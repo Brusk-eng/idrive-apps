@@ -59,7 +59,11 @@ class Control extends EventEmitter {
             buf = lines.pop();
             lines.forEach((line) => this._line(socket, line));
         });
-        socket.on('error', (err) => this._log.warn(`${SOCKET}: ${err && err.code}`));
+        socket.on('error', (err) => {
+            if (!this.absent) {
+                this._log.warn(`${SOCKET}: ${err && err.code}`);
+            }
+        });
         socket.on('close', () => {
             if (this._socket !== socket) {
                 return;
