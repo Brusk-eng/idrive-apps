@@ -5,7 +5,7 @@
  * The app's words in the head unit's display language. The English text is
  * the key: t('Starting…') is its translation in the language in use, or the
  * English where there is none. tools/gen_locales.js writes the language
- * table (src/locales.js) and each language's words (locales/<code>.json).
+ * table (src/locales.js) and each language's words (package/locales/<code>.json).
  */
 const fs = require('fs');
 const path = require('path');
