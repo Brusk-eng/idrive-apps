@@ -414,6 +414,14 @@ private:
     std::shared_ptr<const GpuPicture> seen_;
     bool newest_seen_ = false, seen_settled_ = false;
     void look();
+    /* The exact picture shown, as the GPU compares with it, made once two
+     * pictures in a row (rested_) needed no write; and whether the newest is
+     * that one but for less than the threshold, with nothing due to settle:
+     * then its pixels are not needed. */
+    std::shared_ptr<const GpuPicture> shown_pic_;
+    unsigned rested_ = 0;
+    std::vector<uint8_t> quiet_tiles_;
+    bool rests(int64_t now_ms);
     /* What the last comparison found, and of which pictures. */
     std::shared_ptr<const GpuPicture> now_, was_;
     std::vector<uint32_t> any_, past_;

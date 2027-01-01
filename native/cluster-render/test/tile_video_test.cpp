@@ -640,6 +640,64 @@ static void test_levels()
     ok("noise within the rounding writes nothing, for 2 s", p.bytes == at);
 }
 
+/* A map standing still, the exact picture shown: noise below the threshold
+ * needs none of its pixels, a small difference that stays settles, and a
+ * change shows at the next turn. */
+static void test_rest()
+{
+    Play p(5500 * 1024);
+    const Bytes map = map_picture(W, H, 1);
+    give(p.layer, map, p.now);
+    p.attach(&p.g);
+    p.run(300, &p.g);
+    auto noisy = [&](int k) {
+        Bytes b = map;
+        for (size_t i = k % 2; k % 3 && i < (size_t)W * 200; i += 5)
+            b[i] = (uint8_t)(b[i] + (b[i] < 128 ? 5 : -5));
+        return b;
+    };
+    const auto read = [] { return gpu ? gpu->stats().read : 0; };
+    const uint64_t r0 = read();
+    const size_t at = p.bytes;
+    for (int k = 0; k < 90; k++) {
+        give(p.layer, noisy(k), p.now);
+        p.run(33, &p.g);
+    }
+    std::printf("     %llu of 90 pictures read back\n", (unsigned long long)(read() - r0));
+    ok("noise that comes and goes writes nothing", p.bytes == at && !Play::tiles(&p.g));
+    ok("  and its pictures are not read back", read() - r0 <= 4);
+    for (int k = 0; k < 45; k++) {
+        give(p.layer, noisy(1), p.now);
+        p.run(33, &p.g);
+    }
+    ok("  a small difference that stays is written in time", p.bytes > at && Play::rgb(&p.g) == exact_rgb(noisy(1), W, H));
+    for (int k = 0; k < 10; k++) {
+        give(p.layer, noisy(1), p.now);
+        p.run(33, &p.g);
+    }
+    Bytes tint = noisy(1);
+    tint.back() = (uint8_t)(tint.back() + (tint.back() < 128 ? 6 : -6));
+    const size_t before = p.bytes;
+    give(p.layer, tint, p.now);
+    p.run(33, &p.g);
+    const bool waits = p.bytes == before;
+    for (int k = 0; k < 45; k++) {
+        give(p.layer, tint, p.now);
+        p.run(33, &p.g);
+    }
+    ok("  one in the last sample of the colours too", waits && Play::rgb(&p.g) == exact_rgb(tint, W, H));
+    for (int k = 0; k < 10; k++) {
+        give(p.layer, tint, p.now);
+        p.run(33, &p.g);
+    }
+    Bytes moved = tint;
+    for (uint32_t y = 100; y < 124; y++)
+        std::fill_n(&moved[(size_t)y * W + 500], 24, (uint8_t)250);
+    give(p.layer, moved, p.now);
+    p.run(33, &p.g);
+    ok("  and a change goes with its picture", Play::rgb(&p.g) == exact_rgb(moved, W, H));
+}
+
 /* A client's shared buffer: a slot is free once the layer has let go of it,
  * and then holds anything but the frame that was there. */
 struct Slots {
@@ -1052,6 +1110,7 @@ int main(int argc, char **argv)
         test_sparse();
         test_noise_waits();
         test_levels();
+        test_rest();
     }
     if (runs("slots")) {
         test_slots(3, false);
@@ -1067,7 +1126,7 @@ int main(int argc, char **argv)
         void (*test)();
     } on_gpu[] = {{"gpu-motion", test_motion}, {"gpu-pan", test_pan}, {"gpu-held", test_held},
                   {"gpu-again", test_moves_again}, {"gpu-leftovers", test_leftovers}, {"gpu-forth", test_back_and_forth},
-                  {"gpu-failures", test_failures}, {"gpu-fails", test_gpu_fails}, {"gpu-sparse", test_sparse}, {"gpu-noise", test_noise_waits}, {"gpu-levels", test_levels}};
+                  {"gpu-failures", test_failures}, {"gpu-fails", test_gpu_fails}, {"gpu-sparse", test_sparse}, {"gpu-noise", test_noise_waits}, {"gpu-levels", test_levels}, {"gpu-rest", test_rest}};
     for (const auto &t : on_gpu) {
         if (part != t.name)
             continue;

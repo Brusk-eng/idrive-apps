@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+Takes less of the head unit's processor, most of all while no phone is
+connected.
+
 ## 0.21.16
 
 Receiving the phone's map takes less of the head unit's processor.

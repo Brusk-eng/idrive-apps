@@ -626,7 +626,8 @@ int serve(Config cfg)
     int64_t last_status_report = -1;
     uint32_t errs_logged = 0;
     int64_t errs_logged_ms = -60000;
-    const AltScreen alt((uint16_t)cfg.num("alt_screen_port"), (uint32_t)cfg.num("alt_screen_uid"));
+    AltScreen alt((uint16_t)cfg.num("alt_screen_port"), (uint32_t)cfg.num("alt_screen_uid"), {"/proc/net/tcp6", "/proc/net/tcp"},
+                  "/proc/net/snmp");
     StreamLiveness liveness(vc.stall_ms);
     NativeSession native;
     HighArea high_area;
