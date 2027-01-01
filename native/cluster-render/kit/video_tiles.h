@@ -66,13 +66,13 @@ inline uint32_t tile_tex_h(uint32_t w, uint32_t h)
 {
     return tiles_down(h) + (uint32_t)((2 * tile_data_max(w, h) / 4 + kTileTexW - 1) / kTileTexW);
 }
-/* Bytes of the data header points at, 0 for a flat tile; and its first texel. */
 /* The bytes of two quarters' data by their six bits of a header, without and
  * with its bit for exact ones: looked up for thousands of tiles a picture. */
 extern const struct TilePairBytes {
     uint8_t n[2][64];
     TilePairBytes();
 } kTilePairBytes;
+/* Bytes of the data header points at, 0 for a flat tile; and its first texel. */
 inline uint32_t tile_data_bytes(uint32_t header)
 {
     const uint8_t *n = kTilePairBytes.n[header >> 12 & 1];
