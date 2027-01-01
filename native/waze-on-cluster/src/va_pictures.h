@@ -21,9 +21,9 @@ namespace woc {
 
 class VaPictures {
 public:
-    /* The renderer holds two, its client one it has just let go of and one on
+    /* The renderer holds three, its client one it has just let go of and one on
      * its way; one waits to be taken, and one is written. */
-    static const unsigned kCount = 6;
+    static const unsigned kCount = 7;
 
     /* Of w x h (w a multiple of 4, h even) on the VA display; null with *why. */
     static std::shared_ptr<VaPictures> make(void *va, uint32_t w, uint32_t h, std::string *why);

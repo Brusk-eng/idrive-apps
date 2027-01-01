@@ -338,9 +338,8 @@ void Client::read_events()
                 p->second.state = PicturesState::Taken;
             } else if (p != pictures_.end()) {
                 p->second.state = PicturesState::Refused;
-                auto f = frames_.find(ref);
-                if (f != frames_.end() && f->second.pic)
-                    frames_.erase(f);
+                if (on_error)
+                    on_error("pictures", ref, j["reason"]);
             }
         } else if (ev == "layer" && on_layer) {
             on_layer((uint32_t)std::strtoul(j["ref"].c_str(), nullptr, 10), j["state"], j["reason"]);
@@ -446,7 +445,7 @@ void Client::write_out()
                 if (it->second.pic) {
                     Pictures &p = pictures_[it->first];
                     const unsigned k = it->second.pic->index;
-                    __atomic_store_n(p.busy + k, 1u, __ATOMIC_RELEASE);
+                    __atomic_fetch_add(p.busy + k, 1u, __ATOMIC_RELEASE);
                     p.out[k] = it->second.pic;
                     cur_ = slot_message(it->first, k, kPicture);
                     /* what the layer had before is not its last any more */

@@ -497,6 +497,11 @@ public:
      * only once this client has let go of it, when the service has. False
      * when its set is not taken. */
     bool picture(uint32_t ref, const std::shared_ptr<const Picture> &p, uint64_t id);
+    /* The service takes sets of them. */
+    bool takes_pictures() const { return ready_ && takes_pictures_; }
+    /* Lets go of the pictures the service has let go of: done by picture()
+     * and poll(), and for a maker that waits for one at any time. */
+    void sweep();
     /* A copy of the newest frame a video layer was given into *out; false
      * when it has had none, or it was a picture. */
     bool latest(uint32_t ref, std::vector<uint8_t> *out) const;
@@ -745,7 +750,7 @@ private:
     /* A video layer's pictures on this connection. */
     struct Pictures {
         std::shared_ptr<const PictureSet> set;
-        uint32_t *busy = nullptr;   /* kShmHeader bytes both sides map: a word a picture, 1 while the service has it */
+        uint32_t *busy = nullptr;   /* kShmHeader bytes both sides map: a word a picture, how often it was sent and not let go of */
         std::vector<std::shared_ptr<const Picture>> out;   /* those it has */
         PicturesState state = PicturesState::Asked;
     };
@@ -753,8 +758,6 @@ private:
     std::set<uint32_t> pictures_due_;   /* layers whose set is still to be sent */
     bool takes_pictures_ = false;
     bool next_pictures();
-    /* Lets go of what the service has let go of. */
-    void sweep();
     void drop_pictures(uint32_t ref);
     void close_fds();
     /* One the service shows, one that waits, and one to write. */

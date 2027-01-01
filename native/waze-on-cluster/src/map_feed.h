@@ -296,6 +296,8 @@ public:
     /* Offers the renderer a set of them (null: none); true once the layer
      * takes its pictures. Called each pass. */
     bool pictures(const std::shared_ptr<const cr::PictureSet> &set);
+    /* Why the renderer refused one: the process is to end with it. */
+    const std::string &failure() const { return failure_; }
     /* The newest decoded frame as one of that set, of part (unset: all of
      * it); in place of offer() and offer_part(). */
     void offer_picture(const std::shared_ptr<const cr::Picture> &picture, uint64_t id, const OutputPart &part,
@@ -419,6 +421,7 @@ private:
      * is one, unless another feed or the worker has it. */
     std::vector<uint8_t> held_;
     bool held_new_ = false;       /* the newest picture has not gone to the layer */
+    std::string failure_;
     std::shared_ptr<const cr::Picture> held_pic_;   /* the newest, in the GPU's memory: held_ is none then */
     bool elsewhere_ = false;      /* another feed has it (changed) */
     bool in_worker_ = false;      /* the worker has it, given back with its scaled frame */

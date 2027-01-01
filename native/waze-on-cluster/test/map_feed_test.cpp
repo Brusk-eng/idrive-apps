@@ -2271,7 +2271,7 @@ static void gpu_pictures()
     MapFeed &f = *b.feed;
     const std::vector<uint8_t> first = map_picture(1088, 480, 0);
     b.pump(400, &first);
-    PicturePool pool(1088, 480, 6);
+    PicturePool pool(1088, 480, 7);
     ok("GPU memory: wanted by a map shown at its frames' size", f.wants_pictures());
     bool taken = false;
     for (int i = 0; i < 2000 && !(taken = f.pictures(pool.set)); i++) {
@@ -2280,11 +2280,6 @@ static void gpu_pictures()
     }
     if (!taken && b.svc->server().gpu() && b.svc->server().gpu()->failed()) {
         std::printf("skip: no GPU here\n");
-        return;
-    }
-    std::string why;
-    if (!taken && b.svc->server().gpu() && b.svc->server().gpu()->state(1088, 480, &why) == crs::TileGpu::State::Failed) {
-        std::printf("skip: %s\n", why.c_str());
         return;
     }
     ok("GPU memory: the renderer has the set", taken);
@@ -2320,7 +2315,7 @@ static void gpu_pictures()
     /* One made for a part the layer does not show. */
     f.offer_picture(pool.next(first), 50, OutputPart{0, 0, 544, 240, 272, 120}, b.now);
     b.pump(50);
-    ok("GPU memory: a part not asked for is dropped", frames() == 1 && pool.free() == 6);
+    ok("GPU memory: a part not asked for is dropped", frames() == 1 && pool.free() == 7);
 }
 
 int main(int argc, char **argv)

@@ -9,8 +9,9 @@
  * It runs in a GLES 3.1 context of its own, of low priority, so the head
  * unit's screens go first. EGL, GBM and GLES are loaded when a client first
  * asks for it, on a thread of its own that also compiles the shaders (some
- * seconds without Mesa's cache): until TileGpu::ready() its callers code on the
- * CPU, and from its first failure on always.
+ * seconds without Mesa's cache); until it is ready its callers code on the
+ * CPU. There is no way back to that from a failure, which would hide it: the
+ * service logs why and ends, and systemd starts it again.
  *
  * TileGpu's other functions, and everything of a picture, are for one thread. */
 #ifndef CRS_GPU_TILES_H
@@ -60,7 +61,7 @@ private:
 class TileGpu {
 public:
     TileGpu();
-    ~TileGpu();
+    virtual ~TileGpu();
     TileGpu(const TileGpu &) = delete;
     TileGpu &operator=(const TileGpu &) = delete;
 
@@ -71,10 +72,8 @@ public:
      * it never will. */
     enum class State { Starting, Ready, Failed };
     State state(uint32_t w, uint32_t h, std::string *why);
-    /* A step failed: why, for the log; nothing of it is used again. */
-    bool failed() const { return failed_; }
-    /* Ends its use. Always false. */
-    bool fail(const std::string &why);
+    /* It could not be loaded, or a step failed: the service is to end. */
+    bool failed() const { return failed_ || state_[0] == (int)State::Failed || state_[1] == (int)State::Failed; }
 
     /* The dma-buf fd (the caller's still) as a picture; null with *why. */
     std::shared_ptr<GpuPicture> import(int fd, const GpuLayout &at, std::string *why);
@@ -112,6 +111,11 @@ public:
     };
     const Stats &stats() const { return stats_; }
 
+protected:
+    /* Waits for what was submitted (the tests': or fails). */
+    virtual bool wait();
+    bool fail(const std::string &why);   /* always false */
+
 private:
     struct Programs {
         unsigned compare = 0, measure = 0, count = 0, choose = 0, code = 0, read = 0;
@@ -120,8 +124,6 @@ private:
     bool make_programs(bool padded, std::string *why);
     bool current();
     void storage(GpuPicture *p);
-    /* Waits for what was submitted. */
-    bool wait();
     void reserve(unsigned k, size_t bytes, unsigned usage);
     bool get(unsigned k, size_t bytes, void *out);
     void use(unsigned program, const GpuPicture &p, const GpuPicture *was);
@@ -130,7 +132,8 @@ private:
     /* By whether the picture's sides are multiples of 16 (0) or not. */
     std::atomic<int> state_[2];
     Programs programs_[2];
-    std::string why_;                /* written before state_ says Failed */
+    std::string load_why_[2];        /* written before state_ says Failed */
+    std::string why_;
     std::thread loader_;
     bool failed_ = false, current_ = false;
     Stats stats_;

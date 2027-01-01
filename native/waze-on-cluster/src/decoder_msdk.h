@@ -92,8 +92,9 @@
  * output's size once wanted; VPP is closed and set up again at the picture
  * their use begins or ends with (use_pictures), the sequence's decode
  * untouched, and any change of the output's size ends it. Surfaces that
- * cannot be made, or that VPP does not take, are logged and not tried again
- * until wanted anew. With none free a frame comes without a picture.
+ * cannot be made, or that VPP does not take, are a failure (pictures_error):
+ * the process is to end with it. With none free a frame comes without a
+ * picture (VideoFrame::missed), which picture_skipped then makes.
  *
  * A part (set_part, hosted_vpp_scale; nothing of it runs without): VPP makes
  * only that part of the output, at its size, so the CPU neither scales it
@@ -169,6 +170,8 @@ struct VideoFrame {
     std::vector<uint8_t> *atlas;
     /* In its place, the picture in the GPU's memory (use_pictures). */
     std::shared_ptr<const cr::Picture> picture;
+    /* Neither, though asked for: no picture in the GPU's memory was free. */
+    bool missed;
     /* Access units the decoder took in after this frame's own before it
      * output this one: 0 when each comes out as it is decoded; -1 unknown
      * (MSDK did not carry the frame's number to it). */
@@ -248,6 +251,11 @@ public:
      * on; the set of them for the output's size, null while there is none;
      * and whether frames come in it, as far as it is still that set. */
     void want_pictures(bool on);
+    /* Before init(): they may be wanted. Without, no session gets a frame
+     * allocator. */
+    void allow_pictures() { allow_pictures_ = true; }
+    /* Why pictures in the GPU's memory failed; empty: they did not. */
+    std::string pictures_error() const;
     std::shared_ptr<const cr::PictureSet> pictures() const;
     void use_pictures(const std::shared_ptr<const cr::PictureSet> &set);
     /* Every step-th luma sample of every step-th row of a frame's picture. */
@@ -297,7 +305,7 @@ private:
     AuSink au_sink_;
     OutputPart part_;
     LayoutCrop layout_[kLayouts];
-    bool want_pictures_ = false;
+    bool want_pictures_ = false, allow_pictures_ = false;
 };
 
 }  // namespace woc

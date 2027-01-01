@@ -147,7 +147,7 @@ public:
      * place, else once it is copied to be written or superseded. */
     void offer(std::shared_ptr<const uint8_t> slot, int64_t now_ms, bool keep);
     /* The same as a picture on the GPU, which the layer holds until later
-     * frames have taken its place: at most two. Only when takes_pictures(). */
+     * frames have taken its place: at most three. Only when takes_pictures(). */
     void offer(std::shared_ptr<const GpuPicture> picture, const std::shared_ptr<TileGpu> &gpu, int64_t now_ms);
     bool takes_pictures() const { return tiles_ != nullptr; }
     /* A frame that is the last one offered again, byte for byte: staged,

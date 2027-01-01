@@ -511,6 +511,7 @@ int serve(Config cfg)
         }
     vc.tex_level_bits = (uint32_t)cfg.num("tex_level_bits");
     vc.gpu_copy = cfg.num("gpu_copy") == 1;
+    vc.gpu_pictures = !id8;   /* iDrive 7's renderer alone takes them */
     vc.stall_ms = (int)cfg.num("stall_ms");
     vc.picture_fps = (unsigned)cfg.num("picture_fps");
     if (vc.picture_fps) {
@@ -654,6 +655,7 @@ int serve(Config cfg)
     bool map_aa = false;   /* the map is Android Auto's, as far as can be told */
     std::vector<pollfd> p;
     p.reserve(8);
+    int exit_code = 0;
     for (;;) {
         if (!guidance_tried) {
             guidance_tried = true;
@@ -802,6 +804,15 @@ int serve(Config cfg)
         producer.want_pictures(!id8 && !share.wanted() && feed.wants_pictures());
         const std::shared_ptr<const cr::PictureSet> set = producer.pictures();
         producer.use_pictures(!share.wanted() && feed.pictures(set) ? set : nullptr);
+        /* No way back to system memory from a failure: that would hide it. */
+        const std::string failure = !producer.failure().empty() ? producer.failure()
+                                    : feed.cluster()            ? feed.cluster()->failure()
+                                                                : std::string();
+        if (!failure.empty()) {
+            log_error("the map's pictures in the GPU's memory failed: %s; starting again", failure.c_str());
+            exit_code = 1;
+            break;
+        }
         producer.retry_sources(now);
         const bool stream_changed = live != last_live || st.frozen != last_frozen || st.picture != last_picture ||
                                     st.stream_lost != last_stream_lost;
@@ -913,7 +924,7 @@ int serve(Config cfg)
         }
     }
     log_info("stopped");
-    return 0;
+    return exit_code;
 }
 
 void usage()

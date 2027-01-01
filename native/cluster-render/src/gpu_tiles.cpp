@@ -43,10 +43,8 @@ struct Counts {
 const float kNear = 0.125f, kSeek = 1, kSeekNear = 0.2f, kSeekFrom = 256;
 /* crk::TileCoder's bound on the lowest price a picture is measured for. */
 const float kMostLeast = 300;
-/* A wait this long is a GPU that hangs; and waits this long on average are
- * no better than the CPU. */
+/* A wait this long is a GPU that hangs. */
 const uint64_t kHangNs = 1000000000;
-const double kSlowMs = 20;
 
 size_t mark_words(uint32_t w, uint32_t h) { return ((size_t)crk::tiles_across(w) * crk::tiles_down(h) + 31) / 32; }
 bool padded(uint32_t w, uint32_t h) { return w % crk::kVideoTile || h % crk::kVideoTile; }
@@ -102,7 +100,6 @@ struct GlApi {
     void (*Flush)();
     void (*Finish)();
     U (*GetError)();
-    double wait_ms = 0;   /* the waits' running mean */
 
     bool open(std::string *why);
     ~GlApi();
@@ -238,7 +235,7 @@ TileGpu::State TileGpu::state(uint32_t w, uint32_t h, std::string *why)
         s = (int)State::Starting;
     }
     if (failed_ || s == (int)State::Failed) {
-        *why = why_;
+        *why = failed_ ? why_ : load_why_[pad];
         return State::Failed;
     }
     return (State)s;
@@ -254,7 +251,8 @@ void TileGpu::load(bool pad)
         good = gl->open(&why);
     }
     if (good) {
-        gl_ = gl;
+        if (!gl_)   /* read by the loop thread once a set is ready */
+            gl_ = gl;
         good = gl->make_current(gl->display, nullptr, nullptr, gl->loader) != 0;
         if (!good)
             why = "its context was refused";
@@ -262,8 +260,8 @@ void TileGpu::load(bool pad)
         gl->make_current(gl->display, nullptr, nullptr, nullptr);
     }
     if (!good) {
-        why_ = why;
-        cld::log('W', "gpu: video tiles are coded on the CPU: %s", why.c_str());
+        load_why_[pad] = why;
+        cld::log('E', "gpu: the GPU code could not be loaded: %s", why.c_str());
     } else {
         cld::log('I', "gpu: video tiles are coded on the GPU%s", pad ? " (sides not multiples of 16)" : "");
     }
@@ -301,7 +299,7 @@ bool TileGpu::make_programs(bool pad, std::string *why)
 bool TileGpu::fail(const std::string &why)
 {
     if (!failed_)
-        cld::log('W', "gpu: %s; video tiles are coded on the CPU from now on", why.c_str());
+        cld::log('E', "gpu: %s", why.c_str());
     failed_ = true;
     why_ = why;
     return false;
@@ -444,16 +442,12 @@ bool TileGpu::get(unsigned k, size_t bytes, void *out)
 bool TileGpu::wait()
 {
     GlApi &g = *gl_;
-    const int64_t from = cld::now_ms();
     P s = g.FenceSync(0x9117 /* commands complete */, 0);
     g.Flush();
     const U r = g.ClientWaitSync(s, 1, kHangNs);
     g.DeleteSync(s);
     if (r != 0x911A && r != 0x911C)   /* signalled already, or within the wait */
         return fail("it did not answer within a second");
-    g.wait_ms += ((double)(cld::now_ms() - from) - g.wait_ms) / 64;
-    if (g.gbm && g.wait_ms > kSlowMs)
-        return fail("it takes more than 20 ms a pass");
     return true;
 }
 

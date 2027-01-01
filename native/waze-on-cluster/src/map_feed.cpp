@@ -113,6 +113,8 @@ MapFeed::MapFeed(const FeedConfig &cfg)
             return;
         }
         log_error("render: %s refused: %s", op.c_str(), reason.c_str());
+        if (op == "pictures")
+            failure_ = reason;
         if (op == "layer") {
             refused_ = reason;
             /* the hosted layer refused: on the feed's own target (poll) */
@@ -578,6 +580,7 @@ void MapFeed::poll(int64_t now_ms, short revents)
 {
     if (client_.fd() < 0 || (revents & (POLLIN | POLLOUT | POLLHUP | POLLERR)))
         client_.poll(now_ms);
+    client_.sweep();
     if (remake_) {
         remake_ = false;
         log_warn("render: the hosted layer refused: the map on %s instead, until the host changes", cfg_.target.c_str());
@@ -658,7 +661,7 @@ void MapFeed::offer_part(std::vector<uint8_t> *atlas, uint64_t id, const OutputP
 
 bool MapFeed::wants_pictures() const
 {
-    return layer_ && client_.connected() && lo_.visible && (!scaling_ || part_.set());
+    return layer_ && client_.takes_pictures() && lo_.visible && (!scaling_ || part_.set());
 }
 
 bool MapFeed::pictures(const std::shared_ptr<const cr::PictureSet> &set)

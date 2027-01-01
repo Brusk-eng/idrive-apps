@@ -308,10 +308,11 @@ struct Decoder::State {
                 return true;
         return false;
     }
-    /* Decoder::want_pictures: wanted; could not be made or used since; the
+    /* Decoder::want_pictures: allowed and wanted; why they failed; the
      * ones for the output's size; the set in use as asked for, and whether
      * VPP writes into them now. */
-    bool pics_wanted = false, pics_refused = false, allocator = false;
+    bool pics_allowed = false, pics_wanted = false;
+    std::string pics_error;
     std::shared_ptr<VaPictures> pics;
     std::shared_ptr<const cr::PictureSet> pics_used;
     bool to_pics = false;
@@ -363,7 +364,7 @@ struct Decoder::State {
     bool convert_layout(mfxFrameSurface1 *in, mfxSyncPoint decoded, const FrameSink &cb);
     bool reset_vpp(const OutputPart &p, std::string *why, bool into_pics = false);
     void follow_pictures();
-    void refuse_pictures(const std::string &why);
+    void pictures_failed(const std::string &why);
     void refuse_part(const OutputPart &p, const std::string &why, bool reset);
     void refuse_layout(const LayoutCrop &want, const std::string &why);
     bool fail(const std::string &msg)
@@ -394,7 +395,7 @@ struct Decoder::State {
     {
         if (to_pics) {
             if (++vpp_fails >= kVppFailLimit)
-                refuse_pictures(std::to_string(kVppFailLimit) + " VPP runs in a row failed (the last: " + msg + ")");
+                pictures_failed(std::to_string(kVppFailLimit) + " VPP runs in a row failed (the last: " + msg + ")");
             return fail(msg);
         }
         if (part.set()) {
@@ -472,17 +473,17 @@ bool Decoder::State::session_up(bool gpu, std::string *why)
         *why = mfx_error("MFXVideoCORE_SetHandle", sts);
         return false;
     }
-    /* Taken only before the session has a decoder. */
-    mfxFrameAllocator a;
-    memset(&a, 0, sizeof a);
-    a.Alloc = no_frames;
-    a.Lock = a.Unlock = no_lock;
-    a.GetHDL = frame_handle;
-    a.Free = no_free;
-    sts = MFXVideoCORE_SetFrameAllocator(session, &a);
-    allocator = sts >= MFX_ERR_NONE;
-    if (!allocator)
-        log_warn("decoder: %s: pictures only in system memory", mfx_error("MFXVideoCORE_SetFrameAllocator", sts).c_str());
+    if (pics_allowed) {   /* taken only before the session has a decoder */
+        mfxFrameAllocator a;
+        memset(&a, 0, sizeof a);
+        a.Alloc = no_frames;
+        a.Lock = a.Unlock = no_lock;
+        a.GetHDL = frame_handle;
+        a.Free = no_free;
+        sts = MFXVideoCORE_SetFrameAllocator(session, &a);
+        if (sts < MFX_ERR_NONE)
+            pictures_failed(mfx_error("MFXVideoCORE_SetFrameAllocator", sts));
+    }
     session_gpu_copy = gpu;
     return true;
 }
@@ -960,13 +961,13 @@ void Decoder::State::follow_pictures()
 {
     if (pics && (!pics_wanted || pics->set()->w != w || pics->set()->h != h))
         pics.reset();
-    if (!pics && pics_wanted && !pics_refused && allocator && w % 4 == 0) {
+    if (!pics && pics_wanted && pics_error.empty() && w % 4 == 0) {
         std::string why;
         pics = VaPictures::make(va, w, h, &why);
         if (pics)
             log_info("decoder: %u pictures of %ux%u in the GPU's memory", (unsigned)pics->set()->fds.size(), w, h);
         else
-            refuse_pictures(why);
+            pictures_failed(why);
     }
     const bool want = pics && pics_used == pics->set();
     if (want == to_pics)
@@ -975,22 +976,20 @@ void Decoder::State::follow_pictures()
     if (reset_vpp(part, &why, want))
         log_info("decoder: VPP writes into %s", want ? "the GPU's pictures" : "system memory again");
     else if (want)
-        refuse_pictures(why);
+        pictures_failed(why);
     else
         log_error("decoder: VPP not set up for system memory again (%s): its pictures may fail until the next sequence",
                   why.c_str());
 }
 
-void Decoder::State::refuse_pictures(const std::string &why)
+void Decoder::State::pictures_failed(const std::string &why)
 {
-    log_warn("decoder: no pictures in the GPU's memory: %s", why.c_str());
-    pics_refused = true;
+    log_error("decoder: pictures in the GPU's memory: %s", why.c_str());
+    pics_error = why;
     pics.reset();
-    vpp_fails = 0;
     std::string whole;
-    if (to_pics && !reset_vpp(part, &whole))
-        log_error("decoder: VPP not set up for system memory again (%s): its pictures may fail until the next sequence",
-                  whole.c_str());
+    if (to_pics)
+        reset_vpp(part, &whole);
 }
 
 bool Decoder::State::run_vpp(mfxFrameSurface1 *in, const FrameSink &cb)
@@ -1013,10 +1012,10 @@ bool Decoder::State::run_vpp(mfxFrameSurface1 *in, const FrameSink &cb)
         pic = pics->next();
         if (!pic) {
             if (!none_free)
-                log_warn("decoder: every picture in the GPU's memory is held: frames go without one meanwhile");
+                log_warn("decoder: every picture in the GPU's memory is held: frames wait for one");
             none_free = true;
             skipped_out = in;
-            cb(VideoFrame{w, h, in->Data.Corrupted, false, nullptr, nullptr, held(in), part, layout_vpp.set(), layout_vpp.hud});
+            cb(VideoFrame{w, h, in->Data.Corrupted, false, nullptr, nullptr, true, held(in), part, layout_vpp.set(), layout_vpp.hud});
             return true;
         }
         none_free = false;
@@ -1045,7 +1044,7 @@ bool Decoder::State::run_vpp(mfxFrameSurface1 *in, const FrameSink &cb)
     vpp_fails = 0;
     if (pic) {
         skipped_out = in;
-        cb(VideoFrame{w, h, in->Data.Corrupted, false, nullptr, pic, held(in), part, layout_vpp.set(), layout_vpp.hud});
+        cb(VideoFrame{w, h, in->Data.Corrupted, false, nullptr, pic, false, held(in), part, layout_vpp.set(), layout_vpp.hud});
         return true;
     }
     if (!copy_logged) {
@@ -1069,7 +1068,7 @@ bool Decoder::State::run_vpp(mfxFrameSurface1 *in, const FrameSink &cb)
     have_last = true;
     /* The decode task finished before the VPP task that read its surface,
      * so its flags are set. */
-    VideoFrame f = {w, h, in->Data.Corrupted, same, same ? nullptr : &pixels, nullptr, held(in), part, layout_vpp.set(), layout_vpp.hud};
+    VideoFrame f = {w, h, in->Data.Corrupted, same, same ? nullptr : &pixels, nullptr, false, held(in), part, layout_vpp.set(), layout_vpp.hud};
     cb(f);
     return true;
 }
@@ -1300,7 +1299,7 @@ bool Decoder::State::skip(mfxFrameSurface1 *out, mfxSyncPoint sync, const FrameS
     const mfxStatus sts = MFXVideoCORE_SyncOperation(session, sync, kSyncTimeoutMs);
     if (sts != MFX_ERR_NONE)
         return fail(mfx_error("MFXVideoCORE_SyncOperation", sts));
-    VideoFrame f = {w, h, out->Data.Corrupted, false, nullptr, nullptr, held(out), part, layout_vpp.set(), layout_vpp.hud};
+    VideoFrame f = {w, h, out->Data.Corrupted, false, nullptr, nullptr, false, held(out), part, layout_vpp.set(), layout_vpp.hud};
     skipped_out = out;
     cb(f);
     return true;
@@ -1329,6 +1328,7 @@ bool Decoder::init(const char *dev, uint32_t out_w, uint32_t out_h, unsigned lev
     s->gpu_copy = gpu_copy;
     s->crop = crop;
     s->part_wanted = part_;
+    s->pics_allowed = allow_pictures_;
     s->pics_wanted = want_pictures_;
     for (int k = 0; k < kLayouts; k++)
         s->layout[k] = layout_[k];
@@ -1418,11 +1418,11 @@ void Decoder::flush(const FrameSink &cb)
 void Decoder::want_pictures(bool on)
 {
     want_pictures_ = on;
-    if (!s_ || s_->pics_wanted == on)
-        return;
-    s_->pics_wanted = on;
-    s_->pics_refused = false;
+    if (s_)
+        s_->pics_wanted = on;
 }
+
+std::string Decoder::pictures_error() const { return s_ ? s_->pics_error : std::string(); }
 
 std::shared_ptr<const cr::PictureSet> Decoder::pictures() const
 {

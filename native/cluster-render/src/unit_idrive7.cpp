@@ -166,13 +166,16 @@ int start(const cld::Config &cfg, char **)
         if (fds[2].revents & POLLIN)
             renderer_events(&console, &service.slots());
         service.after_poll(fds, first, now);
+        if (service.failed())
+            break;
     }
+    const bool failed = service.failed();
     service.shutdown(cld::now_ms());
     usleep(300 * 1000);   /* the unmap and unfetch on their way */
     link.stop();
     framework.disconnect();
     log_info("stopped");
-    return 0;
+    return failed ? 1 : 0;
 }
 
 }  // namespace crs

@@ -1343,7 +1343,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
 #ifdef __linux__
                                  {"shm_frames", "1"},
                                  {"bin_slot", "1"},
-                                 {"pictures", comp_->tiled() && !(gpu_ && gpu_->failed()) ? "1" : "0"},
+                                 {"pictures", comp_->tiled() ? "1" : "0"},
 #endif
                              }));
         c.target_sent.clear();
@@ -1682,7 +1682,7 @@ void Server::drop_pictures(Client &c, uint32_t ref)
     c.pictures.erase(p);
 }
 
-/* Pictures waiting for the GPU to start, and all of them once it fails. */
+/* Pictures waiting for the GPU code to be loaded. */
 void Server::follow_pictures()
 {
     pictures_wait_ = false;
@@ -1694,11 +1694,13 @@ void Server::follow_pictures()
             Client::Pictures &p = (it++)->second;   /* drop_pictures() below */
             std::string why;
             const TileGpu::State s = gpu_->state(p.at.w, p.at.h, &why);
+            if (s == TileGpu::State::Failed)
+                return;   /* the service ends (Service::failed) */
             if (s == TileGpu::State::Starting) {
                 pictures_wait_ = true;
                 continue;
             }
-            if (s == TileGpu::State::Ready && p.fds.empty())
+            if (p.fds.empty())
                 continue;
             for (int fd : p.fds) {
                 if (why.empty())
@@ -1733,16 +1735,18 @@ void Server::on_picture(Client &c, const char *body, size_t n, int64_t now_ms)
     if (why.empty()) {
         if (guard_.on() && !l->ready(now_ms))
             note(c, l->target(), now_ms);   /* its first content */
-        /* Its word is cleared once no layer holds it, which may be after
-         * another set has taken this one's place. */
+        /* Each P is taken off its word again: when no layer holds the picture
+         * any more, which may be after another set has taken this one's place,
+         * or at once for one that is held already. */
+        const std::shared_ptr<uint32_t> busy = p->second.busy;
+        auto let_go = [busy, k] { __atomic_fetch_sub(busy.get() + k, 1u, __ATOMIC_RELEASE); };
         std::shared_ptr<const GpuPicture> held = p->second.held[k].lock();
-        if (!held) {
-            const std::shared_ptr<uint32_t> busy = p->second.busy;
+        if (held) {
+            let_go();
+        } else {
             const std::shared_ptr<GpuPicture> pic = p->second.pics[k];
             gpu_->changed(pic.get());
-            held.reset(pic.get(), [busy, pic, k](const GpuPicture *) {
-                __atomic_store_n(busy.get() + k, 0u, __ATOMIC_RELEASE);
-            });
+            held.reset(pic.get(), [let_go, pic](const GpuPicture *) { let_go(); });
             p->second.held[k] = held;
         }
         static_cast<VideoLayer *>(l)->offer(held, gpu_, now_ms);

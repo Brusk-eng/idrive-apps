@@ -175,6 +175,7 @@ static void pictures()
     fake_msdk::picture_sets = 0;
     Decoder dec;
     std::string err;
+    dec.allow_pictures();
     dec.init("/dev/null", 1088, 480, 0, false, &err);
     std::vector<VideoFrame> got;
     std::vector<int> first;
@@ -199,12 +200,15 @@ static void pictures()
     expect(feed(nullptr, false, 3).picture != nullptr, "pictures: the same picture again is a frame like any");
     expect(count("init 1088x480") == 1 && count("session") == 1, "pictures: the sequence's decode left alone");
     /* All held: a frame without a picture, then again with one. */
-    for (int i = 0; i < 5; i++)
+    for (int i = 0; i < 6; i++)
         feed(nullptr, false, (uint8_t)(10 + i));
     f = feed(nullptr, false, 20);
-    expect(!f.picture && !f.atlas && !f.same && err.empty(), "pictures: with every one held, none");
+    expect(f.missed && !f.picture && !f.atlas && !f.same && err.empty(), "pictures: with every one held, none");
     f = VideoFrame();
     free_all();
+    expect(dec.picture_skipped([&](const VideoFrame &v) { f = v; }, &err) && f.picture && !f.missed,
+           "pictures: one free again, that frame gets it");
+    f = VideoFrame();
     expect(feed(nullptr, false, 21).picture != nullptr, "pictures: let go of, one again");
     /* Back to system memory: the newest frame again, whole, without a new one. */
     free_all();
@@ -236,22 +240,23 @@ static void pictures()
     dec.use_pictures(dec.pictures());
     expect(feed(nullptr, false, 31).picture != nullptr, "pictures: in a new sequence too");
     free_all();
-    /* What cannot be made or used is not tried again until wanted anew. */
-    dec.want_pictures(false);
-    feed(nullptr, false, 32);
+    /* What cannot be made or used is a failure, said once, its frames whole. */
     for (bool *no : {&fake_msdk::refuse_pictures, &fake_msdk::refuse_video_out}) {
         *no = true;
+        Decoder bad;
+        bad.allow_pictures();
+        bad.init("/dev/null", 1088, 480, 0, false, &err);
+        bad.want_pictures(true);
         const int sets = fake_msdk::picture_sets;
-        dec.want_pictures(true);
-        bool whole = true;
+        int whole = 0;
         for (int i = 0; i < 4; i++) {
-            whole = whole && feed(nullptr, false, (uint8_t)(40 + i)).atlas && err.empty();
-            dec.use_pictures(dec.pictures());
+            const std::string au = access_unit(i ? nullptr : kCarPlay, !i, (uint8_t)(40 + i));
+            bad.feed((const uint8_t *)au.data(), au.size(), [&](const VideoFrame &v) { whole += v.atlas != nullptr; }, &err, true);
+            bad.use_pictures(bad.pictures());
         }
-        expect(whole && !dec.pictures() && fake_msdk::picture_sets - sets <= 1, "pictures: refused, every frame whole, asked once");
+        expect(whole == 4 && !bad.pictures_error().empty() && !bad.pictures() && fake_msdk::picture_sets - sets <= 1,
+               "pictures: a failure is told");
         *no = false;
-        dec.want_pictures(false);
-        feed(nullptr, false, 50);
     }
 }
 

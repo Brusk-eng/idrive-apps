@@ -243,16 +243,8 @@ const uint8_t *VideoLayer::pixels(Frame *f)
         *into = std::make_shared<std::vector<uint8_t>>();
     std::vector<uint8_t> &px = **into;
     px.resize(atlas_bytes_);
-    /* A GPU that fails has lost the picture: the last one stays until the
-     * client sends frames the other way. */
-    if (!gpu_->read(*f->pic, px.data())) {
-        if (shown_.size() == atlas_bytes_) {
-            px = shown_;
-        } else {
-            std::fill(px.begin(), px.end(), 128);
-            std::fill(px.begin(), px.begin() + (size_t)p_.w * p_.h, 0);
-        }
-    }
+    if (!gpu_->read(*f->pic, px.data()))
+        std::fill(px.begin(), px.end(), 128);   /* never shown: stage() */
     f->px = std::shared_ptr<const uint8_t>(*into, px.data());
     return f->px.get();
 }
@@ -827,7 +819,9 @@ Stage VideoLayer::stage(int64_t now_ms)
     }
     tiles_due_ms_ = -1;
     const StageTimes::Mark m = step_start();
-    const Stage s = stage_write(now_ms, paced);
+    Stage s = stage_write(now_ms, paced);
+    if (s == Stage::Wrote && gpu_ && gpu_->failed())
+        s = Stage::Failed;   /* of pixels that could not be read; the service ends */
     step_end(Step::Stage, m);
     return s;
 }
@@ -1084,7 +1078,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
             same_++;
         } else if (!n) {
             quiet_++;
-            leftover_ = true;
+            leftover_ = leftover_ || p_.dirty_settle_ms > 0;
         } else if (all_go()) {
             tiles_->mark_near();
             marked_all_ = true;
@@ -1094,7 +1088,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         }
         if (!n) {
             if (unfinished() && refine_due_ms_ < 0)
-                refine_due_ms_ = now_ms + kRefineMs;
+                refine_due_ms_ = now_ms + (tiles_->behind() ? kRefineMs : p_.dirty_settle_ms);
             shown_ms_ = front_ms_;
             front_pending_ = false;
             return Stage::Idle;
@@ -1130,12 +1124,12 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         Stage s = Stage::Idle;
         const bool rest = !fresh && leftover_;
         if (!p.rects.empty() || buffer_stale_ || (!fresh && unfinished())) {
-            bool exact = rest || p.whole || p.settled_tiles;
+            const bool exact = rest || p.whole || p.settled_tiles;
             /* A picture on the GPU: all of it where it may, so that the next
              * ones are compared there. */
             if (slot_.pic && fresh && (buffer_stale_ || mark_tiles(all, false)) && (buffer_stale_ || all_go())) {
                 tiles_->mark_near();
-                exact = marked_all_ = marked_whole_ = true;
+                marked_all_ = marked_whole_ = true;
                 leftover_ = false;
             } else {
                 mark_tiles(rest ? all : p.rects, exact);

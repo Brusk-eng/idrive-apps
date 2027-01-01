@@ -454,6 +454,7 @@ static void in_gpu_memory()
 {
     fake_msdk::patterned = true;
     VideoConfig c = config(0);
+    c.gpu_pictures = true;
     c.udp_port = free_udp_port();
     VideoProducer p(c);
     Rtp rtp(c.udp_port);
@@ -535,34 +536,66 @@ static void in_gpu_memory()
         sleep_ms(30);
     }
     ok("GPU memory: a blank picture ends it", on && whole >= 8);
+    /* Back in it, and the last picture before the phone sends no more is
+     * blank: looked at all the same. */
+    for (int i = 0; i < 80; i++) {
+        rtp.send(nullptr, false, (uint8_t)(i + 2));
+        next(&content);
+        sleep_ms(30);
+    }
+    const bool back = last != nullptr;
+    last.reset();
+    rtp.send(nullptr, false, 127);
+    bool blank = false;
+    for (int i = 0; i < 12 && !blank; i++)
+        blank = !next(&content) && content == 127;
+    ok("GPU memory: a blank one with none after it is seen", back && blank);
+    /* Every picture held for a while: the newest frame gets one after. */
+    for (int i = 0; i < 80; i++) {
+        rtp.send(nullptr, false, (uint8_t)(i + 2));
+        next(&content);
+        sleep_ms(30);
+    }
+    std::vector<std::shared_ptr<const cr::Picture>> held;
+    for (int i = 0; i < 9; i++) {
+        rtp.send(nullptr, false, (uint8_t)(60 + i));
+        sleep_ms(20);
+        p.want_pictures(true);
+        p.use_pictures(p.pictures());
+        uint64_t id;
+        bool same;
+        if (p.take(&frame, &id, &same))
+            held.push_back(p.take_picture());
+    }
+    const size_t most = held.size();
+    held.clear();
+    last.reset();
+    ok("GPU memory: every picture held, then free: the newest frame comes", most >= 5 && next(&content) && p.failure().empty());
     fake_msdk::patterned = false;
 }
 
-/* A driver that gives no look at its pictures: none of them. */
+/* A driver that gives no look at its pictures: a failure. */
 static void no_look()
 {
     fake_msdk::patterned = fake_msdk::blind = true;
     VideoConfig c = config(0);
+    c.gpu_pictures = true;
     c.udp_port = free_udp_port();
     VideoProducer p(c);
     Rtp rtp(c.udp_port);
     std::vector<uint8_t> frame;
-    int in_gpu = 0, whole = 0;
     rtp.send("1088x480", true, 1);
-    for (int i = 0; i < 90; i++) {
+    for (int i = 0; i < 90 && p.failure().empty(); i++) {
         p.want_pictures(true);
         p.use_pictures(p.pictures());
         rtp.send(nullptr, false, (uint8_t)(i + 2));
         sleep_ms(30);
         uint64_t id;
         bool same;
-        if (p.take(&frame, &id, &same)) {
-            const bool g = p.take_picture() != nullptr;
-            in_gpu += g;
-            whole = g ? 0 : whole + 1;
-        }
+        if (p.take(&frame, &id, &same))
+            p.take_picture();
     }
-    ok("GPU memory: no look at a picture: one, then whole ones for good", in_gpu == 1 && whole > 5);
+    ok("GPU memory: no look at a picture is a failure", !p.failure().empty());
     fake_msdk::patterned = fake_msdk::blind = false;
 }
 

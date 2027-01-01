@@ -512,6 +512,44 @@ static void test_failures()
     }
 }
 
+/* The GPU fails at any step of a write: what is shown stays as it was. */
+struct Failing : TileGpu {
+    int left = -1;   /* waits until it does; -1: never */
+protected:
+    bool wait() override { return left && (left < 0 || left--) ? TileGpu::wait() : fail("the test's"); }
+};
+static void test_gpu_fails()
+{
+    const std::shared_ptr<TileGpu> whole = gpu;
+    for (const bool always : {false, true}) {
+        bool stays = true, told = true;
+        for (int at = 0; at < 4; at++) {
+            const auto g = std::make_shared<Failing>();
+            std::string why;
+            while (g->state(W, H, &why) == TileGpu::State::Starting)
+                usleep(2000);
+            gpu = g;
+            Play p(3500 * 1024, always);
+            give(p.layer, map_picture(W, H, 0), p.now);
+            p.attach(&p.g);
+            for (int i = 1; i < 12; i++) {
+                give(p.layer, map_picture(W, H, i % 5), p.now);
+                p.run(34, &p.g);
+            }
+            const Bytes before = Play::rgb(&p.g);
+            g->left = at;
+            give(p.layer, map_picture(W, H, 7), p.now);
+            p.run(34, &p.g);
+            told = told && g->failed() == (at < 2);
+            p.g.flush(1);
+            stays = stays && (!g->failed() || Play::rgb(&p.g) == before);
+            p.layer.detach(false);
+        }
+        ok(always ? "always_packed: the GPU fails in a write: the picture before it stays" : "the GPU fails in a write: the picture before it stays", stays && told);
+    }
+    gpu = whole;
+}
+
 static void test_sparse()
 {
     Play p(2000 * 1024, true);
@@ -921,7 +959,7 @@ int main(int argc, char **argv)
         void (*test)();
     } on_gpu[] = {{"gpu-motion", test_motion}, {"gpu-pan", test_pan}, {"gpu-held", test_held},
                   {"gpu-again", test_moves_again}, {"gpu-leftovers", test_leftovers}, {"gpu-forth", test_back_and_forth},
-                  {"gpu-failures", test_failures}, {"gpu-sparse", test_sparse}, {"gpu-levels", test_levels}};
+                  {"gpu-failures", test_failures}, {"gpu-fails", test_gpu_fails}, {"gpu-sparse", test_sparse}, {"gpu-levels", test_levels}};
     for (const auto &t : on_gpu) {
         if (part != t.name)
             continue;

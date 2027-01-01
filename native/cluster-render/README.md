@@ -307,8 +307,9 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   back only for what the CPU does: the exact picture of a map at rest, a small
   change among noise, several videos composed into one. The GPU code is loaded
   and compiled on a thread of its own when a client first asks for it, and
-  kept in `state/shaders` for the next start. If it is missing, fails, or is
-  slower than 20 ms a pass, frames go to the CPU as before. The status has a
+  kept in `state/shaders` for the next start. If it cannot be loaded or a step
+  of it fails, the service logs why and ends with an error, and systemd starts
+  it again: nothing falls back to the CPU unseen. The status has a
   line with the pictures taken, compared, coded and read back.
 - **Levels.** With tiles a video is drawn with the levels it came with, and
   `level_bits` only says which differences are noise: levels equal once
