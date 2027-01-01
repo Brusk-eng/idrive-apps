@@ -328,7 +328,10 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   moving, the exact picture can return when the upload budget covers it.
   Once motion stops, a whole exact refresh can span several flushes while
   the packed picture stays visible. At 30 fps the map leaves at least 16 ms
-  between ordinary writes even when a deadline was missed.
+  between ordinary writes even when a deadline was missed. A picture held up
+  on its way from the phone leaves the next ones their turns
+  (`kit/frame_clock.h`): every one is shown, as long as they come about `fps`
+  a second and 16 ms can lie between them.
 - **Always packed.** A video layer sent with `always_packed` 1 (optional,
   PROTOCOL.md; only to a service whose hello has `always_packed` 1) writes
   every update packed, never the exact atlas. Updates are planned as exact
